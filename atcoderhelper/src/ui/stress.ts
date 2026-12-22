@@ -54,8 +54,8 @@ export const stressScript = `
             filesReady = Boolean(message.generator && message.reference);
             stressForm.querySelectorAll('[data-role]').forEach(button => {
                 const file = message[button.dataset.role];
-                button.title = file || 'Choose a C++ file';
-                button.querySelector('strong').textContent = file ? file.split(String.fromCharCode(92)).pop().split('/').pop() : 'Choose .cpp';
+                button.title = file || 'Choose a C++ or Python file';
+                button.querySelector('strong').textContent = file ? file.split(String.fromCharCode(92)).pop().split('/').pop() : 'Choose file';
             });
             updateSummary();
         } else if (message.type === 'stress_progress') {

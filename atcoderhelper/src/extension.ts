@@ -11,7 +11,8 @@ import { clearBuildCache } from './buildCache';
 import { VerdictTracker } from './verdicts';
 import { guard, isSamples, jsonErrors, notFound, serve, serverConfig, ServerState } from './server';
 import { SubmissionHistory } from './history';
-import { createSolution, templateFile } from './cppTemplate';
+import { createSolution, templateFile } from './solutionTemplate';
+import { isSolution, Language, languageOf, languages } from './language';
 import { problemName, ProblemSession, Sample, SessionStore } from './sessions';
 
 const fs = require('fs');
@@ -56,15 +57,15 @@ export function activate(
         diagnostics.appendLine(text.trimEnd());
     };
     const tracker = new VerdictTracker((key, verdict) => {
-        if (history.record(key, sessions.get(key)?.title ?? '', verdict)) {
+        if (history.record(key, sessions.get(key, verdict.language)?.title ?? '', verdict)) {
             testcaseSidebar.refreshHistory();
         }
         testcaseSidebar.updateVerdict(key, verdict);
     });
     context.subscriptions.push(tracker);
 
-    async function submit(url: string, code: string) {
-        const { token, page } = tracker.begin(url, code);
+    async function submit(url: string, code: string, language: Language) {
+        const { token, page } = tracker.begin(url, code, language);
         try {
             if (!await vscode.env.openExternal(vscode.Uri.parse(page))) {
                 throw new Error('Could not open AtCoder in the browser.');
@@ -80,19 +81,29 @@ export function activate(
     let displayedTask: string | undefined;
 
     function display(session: ProblemSession, folder: string, focus: boolean) {
+        const language = languageOf(session.filename);
         displayedFile = path.join(folder, session.filename);
         displayedTask = session.url;
         testcaseSidebar.showProblem(session.samples, {
             title: problemName(session.url, session.title),
             subtitle: session.title.replace(/^\S+\s+-\s+/, ''),
             url: session.url,
-            cppPath: displayedFile,
-            submit: code => submit(session.url, code),
+            sourcePath: displayedFile,
+            submit: code => submit(session.url, code, language),
+            switchLanguage: async next => {
+                const current = sessions.get(session.url, language);
+                if (current && next !== language) {
+                    await openSolution(folder, next, {
+                        url: current.url, title: current.title, samples: current.imported ?? current.samples,
+                        timeLimitMs: current.importedTimeLimitMs
+                    }, current);
+                }
+            },
             verdict: tracker.get(session.url) ?? history.latest(session.url),
             timeLimitMs: session.timeLimitMs,
             importedTimeLimitMs: session.importedTimeLimitMs,
-            onLimitChanged: limit => sessions.updateLimit(session.url, limit),
-            onSamplesChanged: samples => sessions.updateSamples(session.url, samples),
+            onLimitChanged: limit => sessions.updateLimit(session.url, limit, language),
+            onSamplesChanged: samples => sessions.updateSamples(session.url, samples, language),
             tracking: {
                 mayHaveSubmitted: () => tracker.mayHaveSubmitted(session.url),
                 cancel: () => tracker.cancel(session.url)
@@ -102,7 +113,7 @@ export function activate(
 
     function followEditor(editor: vscode.TextEditor | undefined, restoring = false) {
         const uri = editor?.document.uri;
-        if (!uri || uri.scheme !== 'file' || !/\.cpp$/i.test(uri.fsPath)) {
+        if (!uri || uri.scheme !== 'file' || !isSolution(uri.fsPath)) {
             return false;
         }
         const file = uri.fsPath;
@@ -121,7 +132,7 @@ export function activate(
             displayedTask = undefined;
             testcaseSidebar.showProblem(standalone.get(file) ?? [], {
                 title: path.basename(file),
-                cppPath: file,
+                sourcePath: file,
                 onSamplesChanged: samples => standalone.set(file, samples)
             }, false);
         }
@@ -155,7 +166,8 @@ export function activate(
         vscode.commands.registerCommand('atcoderhelper.stopExecution', () => testcaseSidebar.stopExecution()),
         vscode.commands.registerCommand('atcoderhelper.resetSamples', async () => {
             const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-            const session = displayedTask ? sessions.get(displayedTask) : undefined;
+            const language = languageOf(displayedFile ?? '');
+            const session = displayedTask ? sessions.get(displayedTask, language) : undefined;
             if (!session || !folder) {
                 void vscode.window.showInformationMessage('Open an imported AtCoder task first.');
                 return;
@@ -171,7 +183,7 @@ export function activate(
                 { modal: true }, 'Reset Samples') !== 'Reset Samples') {
                 return;
             }
-            const reset = sessions.resetSamples(session.url);
+            const reset = sessions.resetSamples(session.url, language);
             if (reset) {
                 display(reset, folder, false);
             }
@@ -182,27 +194,39 @@ export function activate(
     );
 
     const storage = context.globalStorageUri.fsPath;
-    const templateSetting = () => vscode.workspace.getConfiguration('atcoderhelper').get<string>('cppTemplatePath', '');
-    const chooseTemplate = async () => {
+    const templateSetting = (language: Language) =>
+        vscode.workspace.getConfiguration('atcoderhelper').get<string>(language + 'TemplatePath', '');
+    const chooseTemplate = async (language: Language) => {
         const selected = await vscode.window.showOpenDialog({
-            title: 'Choose C++ Template',
+            title: 'Choose ' + languages[language].label + ' Template',
             openLabel: 'Use Template',
             canSelectMany: false,
-            filters: { 'C++ templates': ['cpp', 'cc', 'cxx', 'hpp', 'txt'], 'All files': ['*'] }
+            filters: {
+                Templates: language === 'python' ? ['py', 'txt'] : ['cpp', 'cc', 'cxx', 'hpp', 'txt'],
+                'All files': ['*']
+            }
         });
         if (selected?.length) {
             await vscode.workspace.getConfiguration('atcoderhelper').update(
-                'cppTemplatePath', selected[0].fsPath, vscode.ConfigurationTarget.Global
+                language + 'TemplatePath', selected[0].fsPath, vscode.ConfigurationTarget.Global
             );
-            void vscode.window.showInformationMessage('New AtCoder solutions will use ' + selected[0].fsPath);
+            void vscode.window.showInformationMessage('New ' + languages[language].label + ' solutions will use ' + selected[0].fsPath);
         }
     };
-    const templateWarning = (message: string) => {
+    const templateWarning = (language: Language, message: string) => {
         void vscode.window.showWarningMessage(message, 'Choose Template').then(action => {
             if (action) {
-                return chooseTemplate();
+                return chooseTemplate(language);
             }
         });
+    };
+    const editTemplate = async (language: Language) => {
+        try {
+            const file = templateFile(templateSetting(language), root, storage, language);
+            await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
+        } catch (err) {
+            templateWarning(language, 'Cannot open the template. ' + (err as Error).message);
+        }
     };
     context.subscriptions.push(
         vscode.commands.registerCommand('atcoderhelper.selectBuildPreset', async () => {
@@ -240,16 +264,58 @@ export function activate(
         vscode.commands.registerCommand('atcoderhelper.openSettings', () =>
             vscode.commands.executeCommand('workbench.action.openSettings', '@ext:' + context.extension.id)
         ),
-        vscode.commands.registerCommand('atcoderhelper.chooseCppTemplate', chooseTemplate),
-        vscode.commands.registerCommand('atcoderhelper.editCppTemplate', async () => {
-            try {
-                const file = templateFile(templateSetting(), vscode.workspace.workspaceFolders?.[0]?.uri.fsPath, storage);
-                await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
-            } catch (err) {
-                templateWarning('Cannot open the C++ template. ' + (err as Error).message);
-            }
-        })
+        vscode.commands.registerCommand('atcoderhelper.chooseCppTemplate', () => chooseTemplate('cpp')),
+        vscode.commands.registerCommand('atcoderhelper.editCppTemplate', () => editTemplate('cpp')),
+        vscode.commands.registerCommand('atcoderhelper.choosePythonTemplate', () => chooseTemplate('python')),
+        vscode.commands.registerCommand('atcoderhelper.editPythonTemplate', () => editTemplate('python'))
     );
+
+    async function openSolution(folder: string, language: Language,
+        data: { url: string; title: string; samples: Sample[]; timeLimitMs?: unknown }, from?: ProblemSession) {
+        const previous = sessions.get(data.url, language);
+        const stem = problemName(data.url, previous?.title ?? data.title);
+        let filename = sessions.filenameFor(data.url, stem, language);
+
+        // Migrate a linked legacy file only on explicit reimport. Never
+        // replace another solution or rename a file shared by two tasks.
+        if (!from && language === 'cpp' && previous && filename !== stem + '.cpp' && !filename.startsWith(stem + '_')) {
+            const oldPath = path.join(folder, filename);
+            const nextPath = path.join(folder, stem + '.cpp');
+            const links = [...sessions.values()].filter(s =>
+                [filename, stem + '.cpp'].some(name => name.toLowerCase() === s.filename.toLowerCase()));
+            if (links.length === 1 && !fs.existsSync(nextPath)) {
+                let renamed = !fs.existsSync(oldPath);
+                if (!renamed) {
+                    const edit = new vscode.WorkspaceEdit();
+                    edit.renameFile(vscode.Uri.file(oldPath), vscode.Uri.file(nextPath), { overwrite: false });
+                    renamed = await vscode.workspace.applyEdit(edit);
+                }
+                if (renamed) {
+                    filename = stem + '.cpp';
+                    previous.filename = filename;
+                }
+            }
+        }
+        const source = path.join(folder, filename);
+        createSolution(source, templateSetting(language), storage, message => templateWarning(language, message));
+        const doc = await vscode.workspace.openTextDocument(source);
+        await vscode.window.showTextDocument(doc, { preview: false });
+
+        // Switching back should reopen the saved cases, without treating a switch as a fresh import.
+        if (from && previous) {
+            if (!sessions.selectFile(folder, source)) {
+                throw new Error('This file is linked to multiple tasks. Reimport the problem to select it.');
+            }
+        } else {
+            sessions.open(data.url, data.title, filename, data.samples, data.timeLimitMs);
+            if (from) {
+                sessions.updateSamples(data.url, from.samples, language);
+                sessions.updateLimit(data.url, from.timeLimitMs, language);
+            }
+        }
+        display(sessions.get(data.url, language)!, folder, true);
+        await sessions.flush();
+    }
 
     const app =
         express();
@@ -288,7 +354,7 @@ export function activate(
     app.post('/claim', (req, res) => {
         const { token, url } = req.body ?? {};
         const job = typeof token === 'string' && typeof url === 'string'
-            ? tracker.claim(token, url) : undefined;
+            ? tracker.claim(token, url, req.body.supportsPython === true) : undefined;
         res.set('Cache-Control', 'no-store').json(job ?? { type: 'none' });
     });
 
@@ -362,39 +428,12 @@ export function activate(
                         ? data.title.trim()
                         : 'problem';
 
-                const previous = sessions.get(data.url);
-                const stem = problemName(data.url, previous?.title ?? rawTitle);
-                let filename = sessions.filenameFor(data.url, stem);
-
-                // Migrate a linked legacy file only on explicit reimport. Never
-                // replace another solution or rename a file shared by two tasks.
-                if (previous && filename !== stem + '.cpp' && !filename.startsWith(stem + '_')) {
-                    const oldPath = path.join(folder, filename);
-                    const nextPath = path.join(folder, stem + '.cpp');
-                    const links = [...sessions.values()].filter(s =>
-                        [filename, stem + '.cpp'].some(name => name.toLowerCase() === s.filename.toLowerCase()));
-                    if (links.length === 1 && !fs.existsSync(nextPath)) {
-                        let renamed = !fs.existsSync(oldPath);
-                        if (!renamed) {
-                            const edit = new vscode.WorkspaceEdit();
-                            edit.renameFile(vscode.Uri.file(oldPath), vscode.Uri.file(nextPath), { overwrite: false });
-                            renamed = await vscode.workspace.applyEdit(edit);
-                        }
-                        if (renamed) {
-                            filename = stem + '.cpp';
-                            previous.filename = filename;
-                        }
-                    }
-                }
-                const cpp = path.join(folder, filename);
-                createSolution(cpp, templateSetting(), storage, templateWarning);
-                const doc = await vscode.workspace.openTextDocument(cpp);
-                await vscode.window.showTextDocument(doc);
-
+                const language = vscode.workspace.getConfiguration('atcoderhelper').get('defaultLanguage') === 'python'
+                    ? 'python' : 'cpp';
                 timer.follow(data.url, data.schedule);
-                const session = sessions.open(data.url, rawTitle, filename, data.samples, data.timeLimitMs);
-                display(session, folder, true);
-                await sessions.flush();
+                await openSolution(folder, language, {
+                    url: data.url, title: rawTitle, samples: data.samples, timeLimitMs: data.timeLimitMs
+                });
                 res.json({
 
                     success:true

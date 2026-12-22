@@ -17,8 +17,19 @@ export const script = `
     const openProblemBtn = document.getElementById('openProblemBtn');
     const limitBtn = document.getElementById('limitBtn');
     const onlineJudgeBtn = document.getElementById('onlineJudgeBtn');
+    const solutionLanguage = document.getElementById('solutionLanguage');
+    let switchingLanguage = false;
+    solutionLanguage?.addEventListener('change', () => {
+        const language = solutionLanguage.value;
+        // The current file stays active until VS Code opens the requested solution.
+        solutionLanguage.value = onlineJudgeBtn ? 'cpp' : 'python';
+        switchingLanguage = true;
+        updateSummary();
+        send({ type: 'switch_language', language });
+    });
+    document.getElementById('pythonSettings')?.addEventListener('click', () => send({ type: 'python_settings' }));
     let savingJudge = false;
-    onlineJudgeBtn.addEventListener('click', () => {
+    onlineJudgeBtn?.addEventListener('click', () => {
         if (savingJudge) return;
         savingJudge = true;
         updateSummary();
@@ -87,10 +98,13 @@ export const script = `
         let openCount = 0;
         segments.replaceChildren();
         const busy = stressRunning || batching || pendingRuns.size > 0;
-        const runDisabled = busy || savingJudge;
+        const runDisabled = busy || savingJudge || switchingLanguage;
         stressControls(runDisabled);
-        onlineJudgeBtn.disabled = busy;
-        onlineJudgeBtn.setAttribute('aria-busy', String(savingJudge));
+        if (solutionLanguage) solutionLanguage.disabled = runDisabled;
+        if (onlineJudgeBtn) {
+            onlineJudgeBtn.disabled = busy || switchingLanguage;
+            onlineJudgeBtn.setAttribute('aria-busy', String(savingJudge));
+        }
 
         cards.forEach((card) => {
             const status = card.getAttribute('data-status') || 'waiting';
@@ -133,7 +147,7 @@ export const script = `
         toggleAllBtn.classList.toggle('expanded', expanded);
         document.getElementById('tools').hidden = !cards.length;
         limitBtn.disabled = busy;
-        runAllBtn.disabled = savingJudge || stopping || (!busy && !cards.length);
+        runAllBtn.disabled = switchingLanguage || savingJudge || stopping || (!busy && !cards.length);
         runAllBtn.classList.toggle('stop', busy);
         runAllBtn.title = busy ? 'Stop execution (Ctrl+Alt+.)' : 'Run all test cases';
         runAllBtn.innerHTML = stopping ? SPINNER_ICON + '<span>Stopping...</span>'
@@ -392,6 +406,7 @@ export const script = `
         QLE: 'Query limit exceeded', FAIL: 'Judge failure'
     };
     const notices = {
+        update_browser: 'Reload AtCoder Companion 1.4.0 or newer in your browser for Python submissions.',
         unclaimed: 'Check that the browser extension is updated and you are signed in.',
         blocked: 'Check the AtCoder form and your sign-in before trying again.',
         changed: 'The task, language or code was changed before Submit, so it was not tracked. Check My Submissions.',
@@ -405,12 +420,14 @@ export const script = `
     const cancelTracking = document.getElementById('cancelTracking');
     cancelTracking.addEventListener('click', () => send({ type: 'cancel_tracking' }));
 
+    const languageLabel = language => language === 'python' ? 'Python 3' : 'C++';
     function displayVerdict(value) {
         if (!value) return;
         tracking = value.pending;
         submitBtn.disabled = tracking;
         cancelTracking.hidden = !tracking;
         official.hidden = false;
+        document.getElementById('officialHeading').textContent = 'AtCoder · ' + languageLabel(value.language);
         const status = value.status;
         const notice = notices[status];
         const progress = status.includes('/');
@@ -477,10 +494,10 @@ export const script = `
             const time = button.querySelector('time');
             time.textContent = dateFormat.format(stamp);
             time.dateTime = stamp.toISOString();
-            const meta = [workspaceScope ? '#' + row.id : '', row.time, row.memory].filter(Boolean);
-            if (unknown || !meta.length) meta.push(label);
+            const meta = [workspaceScope ? '#' + row.id : '', languageLabel(row.language), row.time, row.memory].filter(Boolean);
+            if (unknown || (!row.time && !row.memory)) meta.push(label);
             button.querySelector('.submission-meta').textContent = meta.join('  ·  ');
-            button.title = row.name + ' · #' + row.id + ' · ' + label + ' · ' + stamp.toLocaleString() + ' · Open on AtCoder';
+            button.title = row.name + ' · ' + languageLabel(row.language) + ' · #' + row.id + ' · ' + label + ' · ' + stamp.toLocaleString() + ' · Open on AtCoder';
             button.setAttribute('aria-label', button.title);
             button.addEventListener('click', () => send({ type: 'open_url', url: row.link }));
             fragment.appendChild(button);
@@ -539,7 +556,12 @@ export const script = `
             renderHistory();
             return;
         }
-        if (message.type === 'online_judge') {
+        if (message.type === 'language_ready') {
+            switchingLanguage = false;
+            updateSummary();
+            return;
+        }
+        if (message.type === 'online_judge' && onlineJudgeBtn) {
             if (message.settled) savingJudge = false;
             onlineJudgeBtn.setAttribute('aria-checked', String(message.enabled));
             onlineJudgeBtn.querySelector('span').textContent = message.enabled ? 'On' : 'Off';
@@ -764,6 +786,7 @@ export const script = `
     }
     if (submitBtn) {
         submitBtn.addEventListener('click', () => {
+            if (switchingLanguage) return;
             submitBtn.disabled = true;
             send({ type: 'submit' });
 

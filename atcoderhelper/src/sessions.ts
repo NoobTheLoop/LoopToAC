@@ -1,6 +1,7 @@
 import type { Memento } from 'vscode';
 import * as path from 'node:path';
 import { validLimit } from './timeLimit';
+import { isSolution, Language, languageOf, languages } from './language';
 
 export interface Sample {
     input: string;
@@ -57,6 +58,11 @@ export function problemName(url: string, title: string): string {
 
 const storageKey = 'atcoderhelper.sessions.v1';
 
+// Keep the original C++ keys so existing snapshots and their active tab still load.
+function sessionKey(url: string, language: Language) {
+    return normalizeTaskUrl(url) + (language === 'python' ? '#python' : '');
+}
+
 interface Snapshot {
     active: string;
     problems: ProblemSession[];
@@ -75,11 +81,11 @@ export class SessionStore {
             for (const p of saved.problems) {
                 if (p && typeof p.url === 'string' && typeof p.title === 'string'
                     && typeof p.filename === 'string' && path.basename(p.filename) === p.filename
-                    && p.filename.endsWith('.cpp') && Array.isArray(p.samples)) {
+                    && isSolution(p.filename) && Array.isArray(p.samples)) {
                     if (p.imported !== undefined && !Array.isArray(p.imported)) {
                         delete p.imported;
                     }
-                    this.problems.set(normalizeTaskUrl(p.url), p);
+                    this.problems.set(sessionKey(p.url, languageOf(p.filename)), p);
                 }
             }
             this.active = saved.active;
@@ -90,8 +96,8 @@ export class SessionStore {
         return this.problems.get(this.active);
     }
 
-    get(url: string) {
-        return this.problems.get(normalizeTaskUrl(url));
+    get(url: string, language: Language = 'cpp') {
+        return this.problems.get(sessionKey(url, language));
     }
 
     values() {
@@ -107,27 +113,28 @@ export class SessionStore {
         }
         const session = matches[0];
         if (this.current !== session) {
-            this.active = normalizeTaskUrl(session.url);
+            this.active = sessionKey(session.url, languageOf(session.filename));
             this.save();
         }
         return session;
     }
 
-    filenameFor(url: string, stem: string) {
-        const existing = this.get(url);
+    filenameFor(url: string, stem: string, language: Language = 'cpp') {
+        const existing = this.get(url, language);
         if (existing) {
             return existing.filename;
         }
         const used = new Set([...this.values()].map(p => p.filename.toLowerCase()));
-        let filename = stem + '.cpp';
+        const extension = languages[language].extension;
+        let filename = stem + extension;
         for (let i = 2; used.has(filename.toLowerCase()); i++) {
-            filename = stem + '_' + i + '.cpp';
+            filename = stem + '_' + i + extension;
         }
         return filename;
     }
 
     open(url: string, title: string, filename: string, samples: Sample[], importedTimeLimitMs?: unknown) {
-        this.active = normalizeTaskUrl(url);
+        this.active = sessionKey(url, languageOf(filename));
         const previous = this.current;
         const session = {
             url, title,
@@ -143,8 +150,8 @@ export class SessionStore {
     }
 
     /** Replaces the user's cases with the last imported samples. */
-    resetSamples(url: string) {
-        const key = normalizeTaskUrl(url);
+    resetSamples(url: string, language: Language = 'cpp') {
+        const key = sessionKey(url, language);
         const session = this.problems.get(key);
         if (!session?.imported) {
             return undefined;
@@ -155,8 +162,8 @@ export class SessionStore {
         return reset;
     }
 
-    updateLimit(url: string, timeLimitMs?: number) {
-        const key = normalizeTaskUrl(url);
+    updateLimit(url: string, timeLimitMs?: number, language: Language = 'cpp') {
+        const key = sessionKey(url, language);
         const session = this.problems.get(key);
         if (session) {
             this.problems.set(key, { ...session, timeLimitMs });
@@ -164,8 +171,8 @@ export class SessionStore {
         }
     }
 
-    updateSamples(url: string, samples: Sample[]) {
-        const key = normalizeTaskUrl(url);
+    updateSamples(url: string, samples: Sample[], language: Language = 'cpp') {
+        const key = sessionKey(url, language);
         const session = this.problems.get(key);
         if (session) {
             this.problems.set(key, { ...session, samples });

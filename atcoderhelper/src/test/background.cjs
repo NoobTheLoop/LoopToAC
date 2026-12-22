@@ -8,19 +8,19 @@ const script = file => fs.readFileSync(path.join(__dirname, '../../../web', file
 const contest = '/contests/abc488';
 const task = contest + '/tasks/abc488_a';
 const url = 'https://atcoder.jp' + task;
-const row = (id, status, name = task) => ({
+const row = (id, status, name = task, language = 'C++23') => ({
     querySelectorAll: () => [name, contest + '/submissions/' + id].map(href => ({ getAttribute: () => href })),
-    cells: ['date', 'task', 'user', 'C++23', '100', '274 Byte', status, '1 ms', '3524 KiB', 'Detail']
+    cells: ['date', 'task', 'user', language, '100', '274 Byte', status, '1 ms', '3524 KiB', 'Detail']
         .map((textContent, i) => ({ textContent, querySelector: () => i === 1 }))
 });
 
-function setup(t) {
+function setup(t, language = 'cpp') {
     let now = 1000000, closed = false, next = 0, onMessage, receive;
     const queue = new Map(), reads = [], pages = [], events = [];
     const tracker = new VerdictTracker((_, verdict) => events.push(verdict.status));
     t.after(() => tracker.dispose());
-    const { token, page } = tracker.begin(url, 'solution');
-    tracker.claim(token, page);
+    const { token, page } = tracker.begin(url, 'solution', language);
+    tracker.claim(token, page, true);
     const sent = now;
     const bridge = async (address, options) => {
         if (address.startsWith('https://')) {
@@ -66,7 +66,7 @@ function setup(t) {
     return {
         pages, reads, events, tracker, closed: () => closed,
         report: (status, id) => new Promise(resolve => {
-            const message = { type: 'companionVerdict', token, url, status, id, before: 100, sent };
+            const message = { type: 'companionVerdict', token, url, status, id, before: 100, sent, language };
             assert.equal(onMessage(message, { id: 'local', url: page }, resolve), true);
         }),
         async tick() {
@@ -90,6 +90,15 @@ test('tab closed at confirmation: discover ID, track progress, stop and close', 
     assert.equal(s.tracker.get(url).memory, '3524 KiB');
     assert.equal(s.reads.length, 4);
     assert.ok(s.closed());
+});
+
+test('background tracking ignores C++ submissions for the same task when running Python', async t => {
+    const s = setup(t, 'python');
+    assert.equal(await s.report('confirming'), 'tracking');
+    s.pages.push([row('101','WA'), row('102','AC',task,'Python (PyPy 3.11-v7.3.20)')]);
+    await s.tick();
+    assert.equal(s.tracker.get(url).id, '102');
+    assert.equal(s.tracker.get(url).language, 'python');
 });
 
 test('closed after WJ: retry network failure and ignore newer submissions', async t => {

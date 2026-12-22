@@ -92,7 +92,7 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     if (old?.id && !id) return respond(true);
     clearTimeout(idle);
     clearTimeout(old?.timer);
-    const job = { token, url, id, status, before, sent, until: sent + TRACK_WINDOW_MS,
+    const job = { token, url, id, status, before, sent, language: msg.language, until: sent + TRACK_WINDOW_MS,
         contest: match[1], task: new URL(url).pathname };
     jobs.set(token, job);
     schedule(job, 4000);

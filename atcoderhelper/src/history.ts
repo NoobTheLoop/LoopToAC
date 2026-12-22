@@ -21,6 +21,7 @@ function makeEntry(task: string, name: string, recordedAt: number, verdict: Verd
     }
     return {
         task, name, recordedAt, status, pending, id, time, memory,
+        language: verdict.language === 'python' ? 'python' : 'cpp',
         link: 'https://atcoder.jp/contests/' + contest[1] + '/submissions/' + id
     };
 }

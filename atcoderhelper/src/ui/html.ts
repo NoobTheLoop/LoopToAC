@@ -1,4 +1,5 @@
 import { resolveLimit } from '../timeLimit';
+import type { Language } from '../language';
 import { styles } from './styles';
 import { script } from './script';
 
@@ -10,6 +11,8 @@ export interface HtmlMeta {
     revision?: number;
     timeLimitMs?: number;
     onlineJudge?: boolean;
+    language?: Language;
+    canSwitchLanguage?: boolean;
 }
 
 function escapeHtml(value: unknown): string {
@@ -44,7 +47,7 @@ ${escapeHtml(value)}</textarea>
     </div>`;
 }
 
-function renderCard(index: number | string, input: string, output: string): string {
+function renderCard(index: number | string, input: string, output: string, python: boolean): string {
     const open = index === 0;
     return `<article class="card${open ? ' open' : ''}" data-index="${index}" data-status="waiting">
         <div class="card-header">
@@ -66,7 +69,7 @@ function renderCard(index: number | string, input: string, output: string): stri
                 <div class="debug-bar">
                     <button class="debug-toggle" aria-expanded="true" aria-controls="stderr${index}">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 6 6-6 6M12 18h8"/></svg>
-                        <strong>Debug</strong><span>cerr</span>${ICONS.chevron}
+                        <strong>Debug</strong><span>${python ? 'stderr' : 'cerr'}</span>${ICONS.chevron}
                     </button>
                     <button class="copy-btn" data-copy-target="stderr${index}" title="Copy debug output" aria-label="Copy debug output">${ICONS.copy}</button>
                     <button class="debug-clear" title="Clear debug output" aria-label="Clear debug output">
@@ -93,10 +96,11 @@ export function getHtml(
     const hasProblem = meta?.hasProblem ?? safeSamples.length > 0;
     const title = meta?.title?.trim() || (hasProblem ? 'Testcases' : 'AtCoder Companion');
     const url = meta?.url?.trim() || '';
+    const python = meta?.language === 'python';
 
     let cards = '';
     for (let i = 0; i < safeSamples.length; i++) {
-        cards += renderCard(i, safeSamples[i]?.input ?? '', safeSamples[i]?.output ?? '');
+        cards += renderCard(i, safeSamples[i]?.input ?? '', safeSamples[i]?.output ?? '', python);
     }
 
     const urlHtml = url
@@ -109,7 +113,7 @@ export function getHtml(
     const emptyHeading = hasProblem ? 'No cases yet' : 'Start with a problem';
     const emptyBody = hasProblem
         ? 'Add an input and the output you expect.'
-        : 'Click the companion icon on an AtCoder problem, or add a case for a local C++ file.';
+        : 'Click the companion icon on an AtCoder problem, or add a case for a local C++ or Python file.';
 
     return `<!DOCTYPE html>
 <html lang="en">
@@ -152,19 +156,27 @@ export function getHtml(
                 </button>
             </div>
 
-            <button type="button" id="onlineJudgeBtn" role="switch" aria-checked="${meta?.onlineJudge === true}"
-                title="Compile your solution locally with -DONLINE_JUDGE and without LOCAL. Does not submit code.">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                    <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>
-                </svg>
-                Online Judge
-                <span aria-hidden="true">${meta?.onlineJudge ? 'On' : 'Off'}</span>
-                <i aria-hidden="true"></i>
-            </button>
+            <div class="solution-options">
+                ${meta?.canSwitchLanguage ? `<select id="solutionLanguage" aria-label="Solution language"
+                    title="Open or create a solution for this task">
+                    <option value="cpp"${python ? '' : ' selected'}>C++</option>
+                    <option value="python"${python ? ' selected' : ''}>Python 3</option>
+                </select>` : python ? '<span>Python 3</span>' : ''}
+                ${python ? '<button type="button" id="pythonSettings">Python settings</button>' : `
+                <button type="button" id="onlineJudgeBtn" role="switch" aria-checked="${meta?.onlineJudge === true}"
+                    title="Compile your solution locally with -DONLINE_JUDGE and without LOCAL. Does not submit code.">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>
+                    </svg>
+                    Online Judge
+                    <span aria-hidden="true">${meta?.onlineJudge ? 'On' : 'Off'}</span>
+                    <i aria-hidden="true"></i>
+                </button>`}
+            </div>
 
             <section id="official" aria-label="AtCoder submission" hidden>
                 <div class="official-heading">
-                    <span>AtCoder submission</span>
+                    <span id="officialHeading">AtCoder submission</span>
                     <button type="button" id="officialLink">View ${ICONS.external}</button>
                 </div>
                 <div class="official-result" role="status" aria-live="polite" aria-atomic="true">
@@ -221,8 +233,8 @@ export function getHtml(
             </summary>
             <form id="stressForm">
                 <p>Generate one input per seed and compare this solution with brute force.</p>
-                <button type="button" data-role="generator">Generator <strong>Choose .cpp</strong></button>
-                <button type="button" data-role="reference">Brute force <strong>Choose .cpp</strong></button>
+                <button type="button" data-role="generator">Generator <strong>Choose file</strong></button>
+                <button type="button" data-role="reference">Brute force <strong>Choose file</strong></button>
                 <p>The generator reads a seed from stdin and prints one test case.</p>
                 <div class="stress-fields">
                     <label>First seed<input id="stressSeed" type="number" required min="0" max="2147483647" value="1"></label>
@@ -269,7 +281,7 @@ export function getHtml(
         </div>
     </div>
 
-    <template id="caseTemplate">${renderCard("__INDEX__", "", "")}</template>
+    <template id="caseTemplate">${renderCard("__INDEX__", "", "", python)}</template>
     <template id="submissionRow">
         <button type="button" class="submission">
             <span class="submission-badge"></span>

@@ -23,7 +23,7 @@ globalThis.atcoderVerdicts = (() => {
                 : finals.test(result) || /^(WJ|WR)$/.test(result) ? result : 'Judging';
             rows.push({
                 id: detail.split('/').pop(), task, status,
-                cpp: /C\+\+/i.test(cells[3]),
+                language: /C\+\+/i.test(cells[3]) ? 'cpp' : /^(?:Python|CPython|PyPy)/i.test(cells[3]) ? 'python' : undefined,
                 time: cells.find(v => /^\d+ ms$/.test(v)),
                 memory: cells.find(v => /^\d+ [KM]i?B$/.test(v))
             });
@@ -32,7 +32,7 @@ globalThis.atcoderVerdicts = (() => {
     }
 
     function select(rows, job) {
-        const matches = rows.filter(row => row.task === job.task && row.cpp &&
+        const matches = rows.filter(row => row.task === job.task && row.language === (job.language ?? 'cpp') &&
             (job.id ? row.id === job.id : Number(row.id) > job.before));
         if (matches.length > 1) throw new Error('Ambiguous submission');
         return matches[0];
@@ -57,7 +57,7 @@ globalThis.atcoderVerdicts = (() => {
 
     function report(job, status, row = {}) {
         return chrome.runtime.sendMessage({
-            type: 'companionVerdict', token: job.token, url: job.url, status,
+            type: 'companionVerdict', token: job.token, url: job.url, status, language: job.language,
             id: row.id, time: row.time, memory: row.memory, before: job.before, sent: job.sent
         });
     }

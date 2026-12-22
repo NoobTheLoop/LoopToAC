@@ -19,7 +19,7 @@ async function forwardTracking(message) {
 }
 
 async function relayVerdict(base, message) {
-    const { url, token, id, status, sent, before } = message;
+    const { url, token, id, status, sent, before, language } = message;
     const res = await fetch(base + 'verdict', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(message), signal: AbortSignal.timeout(6000)
@@ -27,7 +27,7 @@ async function relayVerdict(base, message) {
     if (!res.ok) return res.status === 409 ? 'expired' : 'offline';
     if (status === 'waiting' || status === 'submitting') return 'ok';
     const pending = status === 'confirming' || /^(WJ|WR|Judging|\d+ \/ \d+)$/.test(status);
-    const active = await forwardTracking({ token, url, id, status, sent, before, stop: !pending })
+    const active = await forwardTracking({ token, url, id, status, sent, before, language, stop: !pending })
         .catch(() => false);
     return active && pending ? 'tracking' : 'ok';
 }
@@ -83,7 +83,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     } else if (message.type === 'companionClaim') {
         fetch(base + 'claim', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token: message.token, url: message.page }),
+            body: JSON.stringify({ token: message.token, url: message.page, supportsPython: message.supportsPython === true }),
             signal: AbortSignal.timeout(8000)
         })
             .then(r => r.json()).then(respond).catch(() => respond(null));

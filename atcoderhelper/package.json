@@ -1,8 +1,8 @@
 {
   "name": "atcoderhelper",
   "displayName": "atcoder-helper",
-  "description": "Import AtCoder tasks, run C++ solutions against samples and stress tests, and track your submission verdicts in VS Code.",
-  "version": "0.1.0",
+  "description": "Import AtCoder tasks, run C++ and Python solutions against samples and stress tests, and track submission verdicts in VS Code.",
+  "version": "0.2.0",
   "engines": {
     "vscode": "^1.120.0"
   },
@@ -68,6 +68,16 @@
           "command": "atcoderhelper.editCppTemplate",
           "when": "view == atcoderhelper.testcasesView",
           "group": "template@2"
+        },
+        {
+          "command": "atcoderhelper.choosePythonTemplate",
+          "when": "view == atcoderhelper.testcasesView",
+          "group": "template@3"
+        },
+        {
+          "command": "atcoderhelper.editPythonTemplate",
+          "when": "view == atcoderhelper.testcasesView",
+          "group": "template@4"
         }
       ]
     },
@@ -128,18 +138,48 @@
       {
         "command": "atcoderhelper.editCppTemplate",
         "title": "AtCoder Companion: Edit C++ Template"
+      },
+      {
+        "command": "atcoderhelper.choosePythonTemplate",
+        "title": "AtCoder Companion: Choose Python Template"
+      },
+      {
+        "command": "atcoderhelper.editPythonTemplate",
+        "title": "AtCoder Companion: Edit Python Template"
       }
     ],
     "configuration": {
       "title": "AtCoder Companion",
       "properties": {
+        "atcoderhelper.defaultLanguage": {
+          "order": 0,
+          "type": "string",
+          "enum": ["cpp", "python"],
+          "enumItemLabels": ["C++", "Python 3"],
+          "default": "cpp",
+          "description": "Language to open when importing a task. Switch between solutions in the Testcases sidebar."
+        },
+        "atcoderhelper.pythonPath": {
+          "order": 1,
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "markdownDescription": "Python 3 executable name or full path without quotes or arguments. Leave blank for `python` on Windows or `python3` elsewhere. Set `py` to use the Windows launcher with `-3`."
+        },
+        "atcoderhelper.pythonTemplatePath": {
+          "order": 1,
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Path to the template for new Python solutions, absolute or relative to the first workspace folder. Leave blank for the editable default."
+        },
         "atcoderhelper.buildPreset": {
           "order": 4,
           "type": "string",
           "enum": ["Custom", "Debug", "Release"],
           "enumDescriptions": ["Use the selected optimization level.", "Use -O0 -g -DLOCAL.", "Use -O2 -DNDEBUG."],
           "default": "Custom",
-          "description": "Local build mode for solutions, generators and references. The C++ standard and additional flags apply to every preset."
+          "description": "Build mode for C++ solutions, generators and references. The C++ standard and additional flags apply to every preset."
         },
         "atcoderhelper.onlineJudge": {
           "order": 4.5,
@@ -174,7 +214,7 @@
           "order": 8,
           "scope": "machine",
           "default": [],
-          "markdownDescription": "Additional arguments for all local builds. Add one item per argument, for example `-Wall`, `-Wextra` or `-DLOCAL`. Use separate items for `-I` and its directory. On Windows with MinGW, add `-Wl,--stack,268435456` for a 256 MiB stack if deep recursion crashes. Warnings appear in **Output → AtCoder C++**."
+          "markdownDescription": "Additional arguments for local C++ builds. Add one item per argument, for example `-Wall`, `-Wextra` or `-DLOCAL`. Use separate items for `-I` and its directory. On Windows with MinGW, add `-Wl,--stack,268435456` for a 256 MiB stack if deep recursion crashes. Warnings appear in **Output → AtCoder C++**."
         },
         "atcoderhelper.cppTemplatePath": {
           "type": "string",

@@ -1,4 +1,4 @@
-import { commands, fakeDocument, fakeView, messages, resetVscode, statusItems, views, vscode } from './vscodeStub';
+import { commands, fakeDocument, fakeView, messages, resetVscode, settings, statusItems, views, vscode } from './vscodeStub';
 import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as http from 'node:http';
@@ -138,7 +138,7 @@ suite('Extension activation and local server', function () {
             { type: 'none' }, 'another page gets nothing');
         const claim = await send('POST', '/claim', { body: { token, url: page } });
         assert.equal(claim.headers['cache-control'], 'no-store');
-        assert.deepEqual(claim.body, { type: 'submit', code: 'int main() { return 0; }\n', url: task });
+        assert.deepEqual(claim.body, { type: 'submit', language: 'cpp', code: 'int main() { return 0; }\n', url: task });
         assert.deepEqual((await send('POST', '/claim', { body: { token, url: page } })).body, { type: 'none' });
 
         assert.equal((await send('POST', '/verdict', { body: { token, url: task, status: 'waiting' } })).status, 204);
@@ -146,6 +146,45 @@ suite('Extension activation and local server', function () {
         await view.send({ type: 'submit', revision, problemUrl: task });
         assert.equal(opened.length, 1, 'a second submit is refused while one is pending');
         assert.match(view.posted.filter(m => m.type === 'submit_error').at(-1)?.error, /Already tracking/);
+    });
+
+    test('imports Python, switches languages, runs the linked file and protects old browsers', async () => {
+        settings.defaultLanguage = 'python';
+        vscode.workspace.openTextDocument = async (file: string) =>
+            fakeDocument('file', file, fs.readFileSync(file, 'utf8'));
+        const view = fakeView();
+        testcaseSidebar.resolveWebviewView(view.view);
+        const action = (type: string, args = {}) => view.send({
+            type, ...args, revision: view.view.webview.html.match(/data-revision="(\d+)"/)[1], problemUrl: task
+        });
+        const body = { url: task, title: 'A - Demo', samples: [sample('1', '2')] };
+        assert.equal((await send('POST', '/', { body })).status, 200);
+        const source = path.join(app.dir, 'ABC 350 A.py');
+        const other = path.join(app.dir, 'ABC 350 A.cpp');
+        assert.match(fs.readFileSync(source, 'utf8'), /def solve/);
+        assert.ok(!fs.existsSync(other));
+        const code = 'print(int(input()) + 1)';
+        fs.writeFileSync(source, code);
+        await action('switch_language', { language: 'cpp' });
+        assert.match(fs.readFileSync(other, 'utf8'), /int main/);
+        assert.match(view.view.webview.html, /id="onlineJudgeBtn"/);
+        await action('samples_updated', { samples: [sample('7', '8')] });
+        await action('switch_language', { language: 'python' });
+        assert.match(view.view.webview.html, /value="python" selected/);
+        assert.doesNotMatch(view.view.webview.html, /id="onlineJudgeBtn"/);
+        assert.deepEqual((testcaseSidebar as any)._samples, body.samples);
+        await action('run', { input: '1', expected: '2', index: 0, runId: 1 });
+        assert.equal(view.posted.at(-1).ok, true);
+        let page = '';
+        vscode.env.openExternal = async (uri: any) => { page = uri.toString(); return true; };
+        const claim = async (supportsPython: boolean) => {
+            await action('submit');
+            const token = page.split('#companion-')[1];
+            return (await send('POST', '/claim', { body: { token, url: page, supportsPython } })).body;
+        };
+        assert.deepEqual(await claim(false), { type: 'none' });
+        assert.equal(view.posted.at(-1).verdict.status, 'update_browser');
+        assert.deepEqual(await claim(true), { type: 'submit', code, language: 'python', url: task });
     });
 
     test('only the browser extension, through localhost, may call it', async () => {

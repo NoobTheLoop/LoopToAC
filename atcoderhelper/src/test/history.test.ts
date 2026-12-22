@@ -42,7 +42,7 @@ suite('Submission history', () => {
     test('recovers an interrupted ID after restart without overwriting a newer attempt', async () => {
         const db = storage();
         const history = new SubmissionHistory(db, fail);
-        history.record(a, 'A', { ...result, status: 'WJ', pending: true });
+        history.record(a, 'A', { ...result, language: 'python', status: 'WJ', pending: true });
         await history.flush();
         const restored = new SubmissionHistory(db, fail);
         const tracker = new VerdictTracker((key, verdict) => restored.record(key, 'A', verdict));
@@ -51,6 +51,7 @@ suite('Submission history', () => {
             const saved = restored.latest(a);
             assert.ok(tracker.reconcile(a, saved, result));
             assert.equal(restored.latest(a)?.status, 'AC');
+            assert.equal(restored.latest(a)?.language, 'python');
             tracker.begin(a, 'new source');
             assert.equal(tracker.reconcile(a, saved, result), false);
             assert.equal(tracker.get(a)?.status, 'queued');

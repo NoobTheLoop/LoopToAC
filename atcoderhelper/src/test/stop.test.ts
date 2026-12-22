@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { clearBuildCache } from '../buildCache';
-import { runCpp } from '../runner';
+import { runSolution } from '../runner';
 
 suite('Stop execution', function () {
     this.timeout(30000);
@@ -30,27 +30,27 @@ suite('Stop execution', function () {
     });
 
     test('a pre-cancelled request never builds', async () => {
-        const result: any = await runCpp(dir, '0', file, { signal: AbortSignal.abort() });
+        const result: any = await runSolution(file, '0', { signal: AbortSignal.abort() });
         assert.equal(result.type, 'cancelled');
         assert.equal(fs.existsSync(path.join(dir, 'stop.exe')), false);
     });
 
     test('stopping a running case preserves its streams and releases the cached binary', async () => {
         const controller = new AbortController();
-        const result: any = await runCpp(dir, '1', file, {
+        const result: any = await runSolution(file, '1', {
             signal: controller.signal,
             onStderr: () => controller.abort()
         });
         assert.equal(result.type, 'cancelled');
         assert.equal(result.stderr, 'debug');
         assert.equal(result.output, 'partial');
-        const retry: any = await runCpp(dir, '0', file);
+        const retry: any = await runSolution(file, '0');
         assert.equal(retry.cached, true);
         assert.equal(retry.output, '42');
     });
 
     test('a timeout stays distinct from cancellation', async () => {
-        const result: any = await runCpp(dir, '1', file, { timeLimitMs: 250 });
+        const result: any = await runSolution(file, '1', { timeLimitMs: 250 });
         assert.equal(result.type, 'tle');
     });
 });
@@ -104,9 +104,9 @@ suite('Stop with a surviving child process', function () {
     }
 
     test('a time limit finishes and keeps the output received before it', async () => {
-        await runCpp(dir, '', file, { timeLimitMs: 1 }); // build first so timing excludes g++
+        await runSolution(file, '', { timeLimitMs: 1 }); // build first so timing excludes g++
         const started = Date.now();
-        const result: any = await runCpp(dir, '', file, { timeLimitMs: 1000 });
+        const result: any = await runSolution(file, '', { timeLimitMs: 1000 });
         assert.equal(result.type, 'tle');
         assert.match(result.output, /^before/);
         assert.ok(Date.now() - started < 4000, 'finished ' + (Date.now() - started) + ' ms after starting');
@@ -114,11 +114,11 @@ suite('Stop with a surviving child process', function () {
     });
 
     test('Stop finishes and keeps the output received before it', async () => {
-        await runCpp(dir, '', file, { timeLimitMs: 1 });
+        await runSolution(file, '', { timeLimitMs: 1 });
         const controller = new AbortController();
         let stoppedAt = Infinity;
         setTimeout(() => { stoppedAt = Date.now(); controller.abort(); }, 1500);
-        const result: any = await runCpp(dir, '', file, { signal: controller.signal, timeLimitMs: 60000 });
+        const result: any = await runSolution(file, '', { signal: controller.signal, timeLimitMs: 60000 });
         assert.equal(result.type, 'cancelled');
         assert.ok(Date.now() - stoppedAt < 3000, 'finished ' + (Date.now() - stoppedAt) + ' ms after Stop');
         assert.match(result.output, /^before/);

@@ -12,14 +12,14 @@
     const interrupt = () => { interrupted = true; };
     document.addEventListener('submit', interrupt, true);
     window.addEventListener('pagehide', interrupt, { once: true });
-    const data = await chrome.runtime.sendMessage({ type: 'companionClaim', token, page: location.href });
+    const data = await chrome.runtime.sendMessage({ type: 'companionClaim', token, page: location.href, supportsPython: true });
     if (data?.type !== 'submit') {
         await tracker.follow();
         return;
     }
     const task = new URL(data.url).pathname;
     const contest = location.pathname.slice(0, -'/submit'.length);
-    const job = { token, url: data.url, contest, task };
+    const job = { token, url: data.url, contest, task, language: data.language ?? 'cpp' };
     let submitted = false;
     let ready = false;
     let changed = false;
@@ -76,6 +76,7 @@
             blocked();
         });
         script.dataset.code = data.code;
+        script.dataset.language = job.language;
         script.dataset.url = data.url;
         script.src = chrome.runtime.getURL('inject.js');
         script.onload = () => script.remove();

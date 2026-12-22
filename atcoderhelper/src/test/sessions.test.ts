@@ -44,6 +44,27 @@ suite('Contest problem names', () => {
 });
 
 suite('Workspace sessions', () => {
+    test('restores C++ and Python files, cases and limits independently for the same task', async () => {
+        const state = workspace();
+        const store = new SessionStore(state, fail);
+        store.open(url, 'A', 'A.cpp', original);
+        store.updateLimit(url, 500);
+        assert.equal(store.filenameFor(url, 'A', 'python'), 'A.py');
+        store.open(url, 'A', 'A.py', original);
+        store.updateSamples(url, custom, 'python');
+        store.updateLimit(url, 1500, 'python');
+        assert.equal(store.filenameFor(url + 'b', 'A', 'python'), 'A_2.py');
+        await store.flush();
+        const restored = new SessionStore(state, fail);
+        assert.equal(restored.current?.filename, 'A.py');
+        assert.deepEqual(restored.current?.samples, custom);
+        assert.equal(restored.selectFile('root', 'root/A.cpp')?.timeLimitMs, 500);
+        assert.deepEqual(restored.current?.samples, original);
+        assert.equal(restored.selectFile('root', 'root/A.py')?.timeLimitMs, 1500);
+        assert.deepEqual(restored.resetSamples(url, 'python')?.samples, original);
+        await restored.flush();
+    });
+
     test('validates time limits and falls back to configuration or 2 seconds', () => {
         assert.equal(resolveLimit(750, 5000), 750);
         for (const bad of [0, -1, 1.2, NaN, Infinity, 600001, '2000', undefined]) {
