@@ -104,11 +104,26 @@ svg { width: 15px; height: 15px; flex-shrink: 0; }
 #clockTrack i { display: block; height: 100%; background: var(--clock); }
 #contestClock[data-phase="upcoming"] #clockTrack, #contestClock[data-phase="ended"] #clockTrack { display: none; }
 .actions-primary { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 13px; }
+.solution-options {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px;
+    margin: 7px 0 -5px; font-size: 12px; color: var(--muted);
+}
+#solutionLanguage {
+    font: inherit; font-weight: 550; color: var(--text); background: var(--panel);
+    padding: 4px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
+}
+#solutionLanguage:hover:enabled { border-color: var(--mint); }
+#solutionLanguage:disabled { opacity: .55; cursor: default; }
+#pythonSettings { color: var(--accent); margin-left: auto; }
 #onlineJudgeBtn {
-    width: 100%; margin: 7px 0 -5px; padding: 6px 5px; gap: 7px;
+    flex: 1 0 auto; padding: 6px 5px; gap: 7px;
     justify-content: flex-start; text-align: left;
 }
 #onlineJudgeBtn span { margin-left: auto; font-size: 11px; }
+@media (max-width: 275px) {
+    #solutionLanguage + #onlineJudgeBtn svg, #solutionLanguage + #onlineJudgeBtn span { display: none; }
+    #solutionLanguage + #onlineJudgeBtn { justify-content: space-between; }
+}
 #onlineJudgeBtn i {
     display: flex; flex: none; width: 28px; height: 16px; padding: 2px;
     border-radius: 10px; border: 1px solid currentColor;

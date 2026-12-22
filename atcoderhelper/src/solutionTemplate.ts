@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { Language, languageOf, languages } from './language';
 
 const starter = `#include <bits/stdc++.h>
 using namespace std;
@@ -12,6 +13,21 @@ int main() {
 }
 `;
 
+const starters = {
+    cpp: starter,
+    python: `import sys
+
+
+def solve():
+    input = sys.stdin.readline
+    pass
+
+
+if __name__ == "__main__":
+    solve()
+`
+};
+
 function writeNew(file: string, content: string | Buffer) {
     try {
         fs.writeFileSync(file, content, { flag: 'wx' });
@@ -22,7 +38,7 @@ function writeNew(file: string, content: string | Buffer) {
     }
 }
 
-export function templateFile(setting: string, folder: string | undefined, storage: string) {
+export function templateFile(setting: string, folder: string | undefined, storage: string, language: Language = 'cpp') {
     const configured = setting.trim();
     if (configured) {
         if (!folder && !path.isAbsolute(configured)) {
@@ -31,22 +47,23 @@ export function templateFile(setting: string, folder: string | undefined, storag
         return path.resolve(folder ?? '', configured);
     }
     fs.mkdirSync(storage, { recursive: true });
-    const file = path.join(storage, 'template.cpp');
-    writeNew(file, starter);
+    const file = path.join(storage, 'template' + languages[language].extension);
+    writeNew(file, starters[language]);
     return file;
 }
 
-export function createSolution(cpp: string, setting: string, storage: string, warn: (message: string) => void) {
-    if (fs.existsSync(cpp)) {
+export function createSolution(source: string, setting: string, storage: string, warn: (message: string) => void) {
+    if (fs.existsSync(source)) {
         return;
     }
+    const language = languageOf(source);
     let content: string | Buffer;
     try {
-        const file = templateFile(setting, path.dirname(cpp), storage);
+        const file = templateFile(setting, path.dirname(source), storage, language);
         content = fs.readFileSync(file);
     } catch (err) {
-        warn(`Could not read the C++ template. Using the built-in starter. ${(err as Error).message}`);
-        content = starter;
+        warn(`Could not read the ${languages[language].label} template. Using the built-in starter. ${(err as Error).message}`);
+        content = starters[language];
     }
-    writeNew(cpp, content);
+    writeNew(source, content);
 }

@@ -27,6 +27,13 @@ async function run(mode) {
     </form>`;
     if (mode === 'notask') doc.querySelector('select').innerHTML = '<option value="demo_b">B</option>';
     const [taskSelect, langSelect] = doc.querySelectorAll('select');
+    const python = mode.startsWith('python');
+    if (python) {
+        langSelect.value = '1';
+        langSelect.add(new Option('Python (CPython 2.7)', '3'));
+        if (mode !== 'pythonMissing') langSelect.add(new Option('Python (PyPy 3.11-v7.3)', '4'));
+        if (mode === 'pythonCPython') langSelect.add(new Option('Python (CPython 3.13.7)', '5'));
+    }
     const textarea = doc.querySelector('textarea');
     const button = doc.querySelector('button');
     const verify = () => { doc.querySelector('[name="cf-turnstile-response"]').value = 'fixture-token'; };
@@ -41,7 +48,8 @@ async function run(mode) {
         if (mode !== 'cancelled') setTimeout(() => doc.dispatchEvent(new Event('companion-click')), 5);
     });
     const script = doc.createElement('script');
-    script.dataset.code = code;
+    script.dataset.code = python ? 'print(42)' : code;
+    script.dataset.language = python ? 'python' : 'cpp';
     script.dataset.url = 'https://atcoder.jp/contests/demo/tasks/demo_a';
     script.dataset.deadline = String(Date.now() + (mode === 'expired' ? -1 : 300000));
     script.src = new URL('../../../web/inject.js', location.href);
@@ -51,6 +59,8 @@ async function run(mode) {
         doc.head.append(script);
     });
     await delay(800);
+    if (python) events.push(langSelect.value + '|' + textarea.value);
+    if (mode === 'pythonEdited') langSelect.value = '1';
     if (mode === 'filled') events.push([taskSelect.value, langSelect.value, textarea.value].join('|'));
     if (mode === 'edited') textarea.value = 'edited';
     if (mode === 'crlf') textarea.value = code.replace('\n', '\r\n');
@@ -78,6 +88,10 @@ async function run(mode) {
 (async () => {
     const auto = 'waiting,request,submit';
     const cases = {
+        pythonCPython: 'waiting,5|print(42),request,submit',
+        pythonPyPy: 'waiting,4|print(42),request,submit',
+        pythonMissing: 'blocked,1|old',
+        pythonEdited: 'waiting,4|print(42),blocked',
         plain: auto, filled: auto + ',demo_a|1|' + code, disabled: 'waiting,enabled,request,submit',
         pending: 'waiting', verified: auto, late: 'waiting,mounted,request,submit', crlf: auto,
         edited: 'waiting,blocked', task: 'waiting,blocked', language: 'waiting,blocked',

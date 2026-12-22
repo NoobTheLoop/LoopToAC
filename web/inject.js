@@ -5,6 +5,16 @@
     if (current?.dataset.cancelled) return;
     const code = current ? (current.dataset.code || '') : '';
     const targetUrl = current ? (current.dataset.url || '') : '';
+    const language = current?.dataset.language ?? 'cpp';
+
+    // AtCoder assigns different numeric option IDs across contests.
+    function matchesLanguage(option) {
+        if (!option?.value || option.disabled) return false;
+        const label = option.textContent.trim();
+        if (language === 'cpp') return /C\+\+/i.test(label);
+        return language === 'python' &&
+            /^(?:Python\s*\(\s*)?(?:Python|CPython|PyPy)\s*3\b/i.test(label);
+    }
 
     function isVisible(el) {
         if (!el) {
@@ -60,15 +70,15 @@
         const taskName = new URL(targetUrl).pathname.split('/').pop();
         const task = form.querySelector('[name="data.TaskScreenName"]');
         const languageId = langSelect?.value;
-        if (task?.value !== taskName || !languageId ||
-            !/c\+\+/i.test(langSelect.selectedOptions[0]?.textContent || '')) {
+        if (task?.value !== taskName || !languageId || !matchesLanguage(langSelect.selectedOptions[0])) {
             return blocked();
         }
         const normalize = text => text.replace(/\r\n?/g, '\n');
         const unchanged = () => {
             try {
-                return task.value === taskName && langSelect.isConnected && langSelect.value === languageId &&
-                    normalize(readSource()) === normalize(code);
+                return task.value === taskName && langSelect.isConnected && !langSelect.disabled &&
+                    langSelect.value === languageId &&
+                    matchesLanguage(langSelect.selectedOptions[0]) && normalize(readSource()) === normalize(code);
             } catch {
                 return false;
             }
@@ -169,30 +179,25 @@
                 }
             }
 
-            // Ensure a C++ language is selected if none or non-C++ is selected
+            // Preserve a compatible selection, otherwise prefer CPython 3 or GCC.
             const langSelect =
                 form.querySelector('#select-lang select[name="data.LanguageId"]') ||
                 form.querySelector('select[name="data.LanguageId"]') ||
                 form.querySelector('#select-lang select') ||
                 form.querySelector('select#select-lang');
 
-            if (langSelect) {
-                const selectedOption = langSelect.options[langSelect.selectedIndex];
-                const selectedText = selectedOption ? selectedOption.textContent || '' : '';
-                if (!langSelect.value || !/c\+\+/i.test(selectedText)) {
-                    const opts = Array.from(langSelect.options).filter((o) => o.value);
-                    const cppOption =
-                        opts.find((o) => /c\+\+\s*2[03].*gcc/i.test(o.textContent || '')) ||
-                        opts.find((o) => /c\+\+.*gcc/i.test(o.textContent || '')) ||
-                        opts.find((o) => /c\+\+/i.test(o.textContent || ''));
-                    if (cppOption) {
-                        langSelect.value = cppOption.value;
-                        dispatchInputEvents(langSelect);
-                        if (window.jQuery) {
-                            window.jQuery(langSelect).trigger('change');
-                        }
-                    }
-                }
+            if (!langSelect || langSelect.disabled) return blocked();
+            if (!matchesLanguage(langSelect.selectedOptions[0])) {
+                const opts = Array.from(langSelect.options).filter(matchesLanguage);
+                const preferred = language === 'python'
+                    ? opts.find(o => /CPython/i.test(o.textContent))
+                    : opts.find(o => /c\+\+\s*2[03].*gcc/i.test(o.textContent)) ||
+                        opts.find(o => /gcc/i.test(o.textContent));
+                const option = preferred ?? opts[0];
+                if (!option) return blocked();
+                langSelect.value = option.value;
+                dispatchInputEvents(langSelect);
+                if (window.jQuery) window.jQuery(langSelect).trigger('change');
             }
 
             const plainTextarea =

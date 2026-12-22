@@ -36,7 +36,7 @@ suite('Official verdicts', () => {
         assert.ok(tracker.report({ ...row, status: 'WA', time: '14 ms', memory: '40 KB' }));
         assert.equal(tracker.report(row), false);
         assert.deepEqual(tracker.get(url), {
-            status: 'WA', id: '789', pending: false, time: '14 ms', memory: '40 KB',
+            language: 'cpp', status: 'WA', id: '789', pending: false, time: '14 ms', memory: '40 KB',
             link: 'https://atcoder.jp/contests/demo/submissions/789'
         });
     });

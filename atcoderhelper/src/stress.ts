@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import { judge } from './judge';
-import { runCpp, RunOptions } from './runner';
+import { isSolution } from './language';
+import { runSolution, RunOptions } from './runner';
 
 export interface StressFiles {
     generator: string;
@@ -32,13 +33,13 @@ export function validateStress(config: StressConfig) {
         throw new Error('Use seeds from 0 to 2147483647.');
     }
     const paths = [generator, reference, solution];
-    if (!paths.every(file => file && /\.cpp$/i.test(file))) {
-        throw new Error('Choose a generator, brute force and solution in C++.');
+    if (!paths.every(file => file && isSolution(file))) {
+        throw new Error('Choose a generator, brute force and solution in C++ or Python.');
     }
     const unique = new Set(paths.map(file => process.platform === 'win32'
         ? path.resolve(file).toLowerCase() : path.resolve(file)));
     if (unique.size !== 3) {
-        throw new Error('Choose three different C++ files.');
+        throw new Error('Choose three different source files.');
     }
 }
 
@@ -60,7 +61,7 @@ export async function stressTest(config: StressConfig, options: RunOptions,
                 return { status: 'cancelled', passed, seed };
             }
             progress(passed, seed, stage);
-            const result: any = await runCpp(path.dirname(file), input ?? String(seed) + '\n', file, {
+            const result: any = await runSolution(file, input ?? String(seed) + '\n', {
                 ...options, preserveWhitespace: stage === 'Generator',
                 compiler: stage === 'Solution' ? options.compiler : helperCompiler
             });

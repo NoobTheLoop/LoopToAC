@@ -50,7 +50,7 @@ async function run() {
             fetch: async (endpoint, options) => {
                 const data = JSON.parse(options.body);
                 if (endpoint.endsWith('/claim')) {
-                    return { json: () => tracker.claim(data.token, data.url) };
+                    return { json: () => tracker.claim(data.token, data.url, data.supportsPython) };
                 }
                 if (endpoint.endsWith('/verdict/detail')) {
                     return { ok: tracker.reconcile(data.url, tracker.get(data.url), data) };
@@ -102,7 +102,7 @@ async function run() {
         assert.equal(tracker.get(url).memory, '4516 KiB');
         assert.equal(saved, undefined);
         assert.throws(() => context.atcoderVerdicts.select([
-            { id: '1', cpp: true, task }, { id: '2', cpp: true, task }
+            { id: '1', language: 'cpp', task }, { id: '2', language: 'cpp', task }
         ], { task, before: 0 }), /Ambiguous/);
         const next = tracker.begin(url, 'next solution');
         tracker.claim(next.token, next.page);
@@ -150,7 +150,21 @@ async function run() {
             assert.deepEqual(dispatched, []);
             assert.equal(tracker.get(url).status, 'cancelled');
         }
-        console.log('Manual click checks passed');
+        const python = tracker.begin(url, 'print(42)', 'python');
+        context.location = new URL(python.page);
+        await vm.runInContext(script('submit_listener.js'), context);
+        assert.equal(injected.dataset.language, 'python');
+        assert.equal(injected.dataset.code, 'print(42)');
+        waiting();
+        await requestClick();
+        submit({ target: { querySelector: () => ({ value: 'demo_a' }) } });
+        assert.equal(JSON.parse(saved).language, 'python');
+        context.location = new URL(url.replace('/tasks/demo_a', '/submissions/me'));
+        doc.querySelectorAll = () => [row('110', 'WA'), row('111', 'AC', task, 'Python (CPython 3.13.7)')];
+        await vm.runInContext(script('submit_listener.js'), context);
+        assert.equal(tracker.get(url).id, '111');
+        assert.equal(tracker.get(url).language, 'python');
+        console.log('C++ and Python submission checks passed');
         console.log('Browser handoff, row selection, progress, final verdict and fresh-tab recovery passed');
     } finally {
         tracker.dispose();

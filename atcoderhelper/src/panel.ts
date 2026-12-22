@@ -3,7 +3,8 @@ import * as vscode from 'vscode';
 import { resolveLimit, validLimit } from './timeLimit';
 import { CompilerSettings, compilerSettings } from './compiler';
 import { StressPanel } from './stressPanel';
-import { runCpp } from './runner';
+import { isSolution, Language, languageOf } from './language';
+import { runSolution, RunOptions } from './runner';
 
 import { judge } from './judge';
 
@@ -24,14 +25,15 @@ export interface ProblemMeta {
     importedTimeLimitMs?: number;
     onLimitChanged?: (limit?: number) => void;
     url?: string;
-    cppPath?: string;
+    sourcePath?: string;
+    switchLanguage?: (language: Language) => Promise<void>;
     submit?: (code: string) => Promise<void>;
     verdict?: Verdict;
     onSamplesChanged?: (samples: any[]) => void;
     tracking?: { mayHaveSubmitted(): boolean; cancel(): boolean };
 }
 
-async function resolveCppDocument(
+async function resolveSolutionDocument(
     preferredPath?: string
 ): Promise<{ path: string; doc?: vscode.TextDocument } | null> {
     if (preferredPath) {
@@ -46,13 +48,13 @@ async function resolveCppDocument(
         return null;
     }
 
-    const isCppFile = (doc: vscode.TextDocument) => isFileDocument(doc) && doc.uri.fsPath.toLowerCase().endsWith('.cpp');
+    const isSource = (doc: vscode.TextDocument) => isFileDocument(doc) && isSolution(doc.uri.fsPath);
     const active = vscode.window.activeTextEditor;
-    if (active && isCppFile(active.document)) {
+    if (active && isSource(active.document)) {
         return { path: active.document.uri.fsPath, doc: active.document };
     }
 
-    const visible = vscode.window.visibleTextEditors.find((x) => isCppFile(x.document));
+    const visible = vscode.window.visibleTextEditors.find((x) => isSource(x.document));
     if (visible) {
         return { path: visible.document.uri.fsPath, doc: visible.document };
     }
@@ -65,18 +67,20 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
     public stressState?: vscode.Memento;
     private stress?: StressPanel;
     public compilerDiagnostics?: CompilerSettings['diagnostics'];
-    private batch?: { id: number; revision: number; compiler: CompilerSettings };
+    private batch?: { id: number; revision: number; options: RunOptions };
 
     private buildOptions(batchId?: number) {
         if (batchId !== undefined && this.batch?.id === batchId && this.batch.revision === this.revision) {
-            return this.batch.compiler;
+            return this.batch.options;
         }
-        const compiler = {
-            ...compilerSettings(vscode.workspace.getConfiguration('atcoderhelper')),
-            diagnostics: this.compilerDiagnostics
+        const config = vscode.workspace.getConfiguration('atcoderhelper');
+        const options = {
+            compiler: { ...compilerSettings(config), diagnostics: this.compilerDiagnostics },
+            pythonPath: config.get<string>('pythonPath'),
+            outputLimitMiB: config.get<number>('outputLimitMiB')
         };
-        this.batch = batchId === undefined ? undefined : { id: batchId, revision: this.revision, compiler };
-        return compiler;
+        this.batch = batchId === undefined ? undefined : { id: batchId, revision: this.revision, options };
+        return options;
     }
     public static readonly viewType = 'atcoderhelper.testcasesView';
 
@@ -150,7 +154,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
                 }
             };
             const submit = this._meta.submit;
-            const preferredCppPath = this._meta.cppPath;
+            const preferredPath = this._meta.sourcePath;
             const onSamplesChanged = this._meta.onSamplesChanged;
 
             // =========================
@@ -197,7 +201,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
             }
             if (message.type === 'submit' && submit) {
                 try {
-                    const target = await resolveCppDocument(preferredCppPath);
+                    const target = await resolveSolutionDocument(preferredPath);
                     if (!target?.doc) {
                         throw new Error('Linked file missing. Reimport the problem.');
                     }
@@ -229,6 +233,23 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
                     }
                 }
                 tracking.cancel();
+                return;
+            }
+
+            if (message.type === 'python_settings') {
+                await vscode.commands.executeCommand('workbench.action.openSettings', 'atcoderhelper.python');
+                return;
+            }
+            if (message.type === 'switch_language') {
+                try {
+                    if (!this.activeRun && (message.language === 'cpp' || message.language === 'python')) {
+                        await this._meta.switchLanguage?.(message.language);
+                    }
+                } catch (err) {
+                    void vscode.window.showErrorMessage('Could not open solution. ' + (err as Error).message);
+                } finally {
+                    reply({ type: 'language_ready' });
+                }
                 return;
             }
 
@@ -319,19 +340,17 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
                     reply({ type: 'cancelled', index: message.index, actual: result?.output, durationMs: result?.durationMs });
                 try {
                     const timeLimitMs = resolveLimit(message.timeLimitMs, this.defaultTimeLimit);
-                    const compiler = this.buildOptions(message.batchId);
+                    const options = this.buildOptions(message.batchId);
                     if (stressRun) {
                         if (!this.stress) {
-                            throw new Error('Open a C++ solution first.');
+                            throw new Error('Open a C++ or Python solution first.');
                         }
                         await this.stress.start(message.seed, message.count, {
-                            signal, compiler, timeLimitMs: this.timeLimit,
-                            outputLimitMiB: vscode.workspace.getConfiguration('atcoderhelper').get<number>('outputLimitMiB')
+                            ...options, signal, timeLimitMs: this.timeLimit
                         }, reply);
                         return;
                     }
-                    const workspaceFolders = vscode.workspace.workspaceFolders;
-                    const target = await resolveCppDocument(preferredCppPath);
+                    const target = await resolveSolutionDocument(preferredPath);
 
                     if (signal.aborted) {
                         return cancelled();
@@ -339,15 +358,11 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
                     if (!target) {
                         reply({
                             type: 'compile_error',
-                            error: preferredCppPath ? 'Linked file missing. Reimport the problem.' : 'Open a .cpp file first.',
+                            error: preferredPath ? 'Linked file missing. Reimport the problem.' : 'Open a .cpp or .py file first.',
                             index: message.index
                         });
                         return;
                     }
-
-                    const folder = workspaceFolders
-                        ? workspaceFolders[0].uri.fsPath
-                        : require('path').dirname(target.path);
 
                     const saveFailed = target.doc?.isDirty && (!await target.doc.save() || target.doc.isDirty);
                     if (signal.aborted) {
@@ -358,13 +373,11 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
                         return;
                     }
 
-                    const result: any = await runCpp(
-                        folder,
-                        message.input,
+                    const result: any = await runSolution(
                         target.path,
+                        message.input,
                         {
-                            signal, compiler, timeLimitMs,
-                            outputLimitMiB: vscode.workspace.getConfiguration('atcoderhelper').get<number>('outputLimitMiB'),
+                            ...options, signal, timeLimitMs,
                             onStderr: chunk => reply({ type: 'stderr', index: message.index, ...chunk })
                         }
                     );
@@ -379,7 +392,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
                             type: 'compile_error',
                             error:
                                 result.error ||
-                                'No open .cpp editor or g++ compilation failed.',
+                                'Could not prepare the solution.',
                             index: message.index
                         });
                         return;
@@ -480,7 +493,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
         this.stopExecution();
         this._samples = samples;
         this._meta = meta;
-        this.stress = this.stressState && meta.cppPath ? new StressPanel(this.stressState, meta.cppPath) : undefined;
+        this.stress = this.stressState && meta.sourcePath ? new StressPanel(this.stressState, meta.sourcePath) : undefined;
         this._hasProblem = true;
         this.render();
         if (focus) {
@@ -499,6 +512,8 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
             url,
             subtitle: this._meta.subtitle,
             onlineJudge: this.onlineJudge,
+            language: languageOf(this._meta.sourcePath ?? ''),
+            canSwitchLanguage: !!this._meta.switchLanguage,
             timeLimitMs: this.timeLimit,
             revision: ++this.revision,
             hasProblem: this._hasProblem

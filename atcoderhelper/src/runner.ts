@@ -4,63 +4,46 @@ import { withBuild } from './buildCache';
 import { DebugChunk, DebugStream } from './debugStream';
 import { resolveLimit } from './timeLimit';
 import { LimitedOutput } from './outputLimit';
-import { spawn } from 'child_process';
-
-const fs = require('fs');
-const path = require('path');
+import { spawn } from 'node:child_process';
+import { isSolution, languageOf } from './language';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 
 export interface RunOptions {
     signal?: AbortSignal;
     compiler?: CompilerSettings;
+    pythonPath?: string;
     preserveWhitespace?: boolean;
     onStderr?: (chunk: DebugChunk) => void;
     timeLimitMs?: number;
     outputLimitMiB?: number;
 }
 
-export async function runCpp(
-    folder: string,
-    input: string,
-    cppPath?: string,
-    options?: RunOptions
-) {
-    let cpp = cppPath;
-
-    if (!cpp) {
-        const vscode = require('vscode');
-        const active = vscode.window.activeTextEditor;
-        if (active && active.document.uri.fsPath.toLowerCase().endsWith('.cpp')) {
-            cpp = active.document.uri.fsPath;
-        } else {
-            const editor = vscode.window.visibleTextEditors.find((x: any) =>
-                x.document.uri.fsPath.toLowerCase().endsWith('.cpp')
-            );
-            cpp = editor?.document.uri.fsPath;
-        }
+export async function runSolution(file: string, input: string, options: RunOptions = {}) {
+    if (!isSolution(file) || !fs.existsSync(file)) {
+        return { success: false, type: 'compile', error: 'Expected an existing .cpp or .py file: ' + file };
     }
-
-    if (!cpp || !fs.existsSync(cpp)) {
-        return {
-            success: false,
-            type: 'compile',
-            error: cpp ? `Source file not found: ${cpp}` : 'No open .cpp file found.'
-        };
+    if (options.signal?.aborted) {
+        return { success: false, type: 'cancelled' };
     }
-
-    const source: string = cpp;
+    const source = path.resolve(file);
+    const python = languageOf(source) === 'python';
+    const launchErrorText = (error: Error) => python
+        ? 'Cannot start Python 3. Check AtCoder Companion: Python Path. ' + error.message
+        : error.message;
     const safeInput = typeof input === 'string' ? input : '';
-    const timeLimitMs = resolveLimit(options?.timeLimitMs);
-    return withBuild(source, (exe, cached) => new Promise(resolve => {
+    const timeLimitMs = resolveLimit(options.timeLimitMs);
+    const execute = (exe: string, cached: boolean, args: string[] = []) => new Promise(resolve => {
         const startTime = Date.now();
-        const output = new LimitedOutput(options?.outputLimitMiB);
-        const debug = new DebugStream(options?.onStderr);
+        const output = new LimitedOutput(options.outputLimitMiB);
+        const debug = new DebugStream(options.onStderr);
         let stopped: 'tle' | 'ole' | 'cancelled' | undefined;
         let stoppedAt: number | undefined;
         let release: NodeJS.Timeout | undefined;
 
         let run: ReturnType<typeof spawn>;
         try {
-            run = spawn(exe, [], {
+            run = spawn(exe, args, {
                 cwd: path.dirname(source), ...processOptions
             });
         } catch (err: any) {
@@ -69,7 +52,7 @@ export async function runCpp(
                 success: false,
                 type: 'runtime',
                 output: '',
-                error: err?.message || 'Failed to launch compiled executable.',
+                error: launchErrorText(err),
                 durationMs: Date.now() - startTime
             });
             return;
@@ -89,7 +72,7 @@ export async function runCpp(
         };
         const cancel = () => stop('cancelled');
         const timeout = setTimeout(() => stop('tle'), timeLimitMs);
-        options?.signal?.addEventListener('abort', cancel, { once: true });
+        options.signal?.addEventListener('abort', cancel, { once: true });
         let launchError: Error | undefined;
         run.on('error', err => { launchError = err; });
 
@@ -106,7 +89,7 @@ export async function runCpp(
         });
 
         run.on('close', (exitCode: any, signal: any) => {
-            options?.signal?.removeEventListener('abort', cancel);
+            options.signal?.removeEventListener('abort', cancel);
             clearTimeout(timeout);
             clearTimeout(release);
             const durationMs = (stoppedAt ?? Date.now()) - startTime;
@@ -123,9 +106,9 @@ export async function runCpp(
                     cached,
                     success: false,
                     type: 'runtime',
-                    output: output.text(options?.preserveWhitespace),
+                    output: output.text(options.preserveWhitespace),
                     stderr: debug.finish(),
-                    error: launchError?.message || (signal
+                    error: launchError ? launchErrorText(launchError) : (signal
                         ? `Process terminated by signal ${signal}`
                         : `Process exited with code ${exitCode}`),
                     durationMs
@@ -136,7 +119,7 @@ export async function runCpp(
             resolve({
                 cached,
                 success: true,
-                output: output.text(options?.preserveWhitespace),
+                output: output.text(options.preserveWhitespace),
                 stderr: debug.finish(),
                 durationMs
             });
@@ -148,9 +131,16 @@ export async function runCpp(
         } catch {
             // Ignore synchronous write errors if process exited immediately
         }
-    }), options?.signal, options?.compiler).catch((error: Error) => ({
+    });
+
+    if (python) {
+        const interpreter = options.pythonPath?.trim() || (process.platform === 'win32' ? 'python' : 'python3');
+        const launcher = /^py(?:\.exe)?$/i.test(path.basename(interpreter)) ? ['-3'] : [];
+        return execute(interpreter, false, [...launcher, '-X', 'utf8', '-u', source]);
+    }
+    return withBuild(source, execute, options.signal, options.compiler).catch((error: Error) => ({
         success: false,
-        type: options?.signal?.aborted ? 'cancelled' : 'compile',
+        type: options.signal?.aborted ? 'cancelled' : 'compile',
         error: error.message
     }));
 }

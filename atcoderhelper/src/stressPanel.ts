@@ -24,13 +24,13 @@ export class StressPanel {
         const selected = await vscode.window.showOpenDialog({
             title: role === 'generator' ? 'Choose input generator' : 'Choose brute-force reference',
             defaultUri: vscode.Uri.file(path.dirname(this.solution)),
-            filters: { 'C++ source': ['cpp'] }, canSelectMany: false
+            filters: { 'C++ or Python': ['cpp', 'py'] }, canSelectMany: false
         });
         if (selected?.length) {
             const file = selected[0].fsPath;
             const other = role === 'generator' ? this.files.reference : this.files.generator;
             if ([this.solution, other].some(value => value !== undefined && samePath(value, file))) {
-                throw new Error('Choose three different C++ files.');
+                throw new Error('Choose three different source files.');
             }
             this.files = { ...this.files, [role]: file };
             await this.state.update(this.key, this.files);

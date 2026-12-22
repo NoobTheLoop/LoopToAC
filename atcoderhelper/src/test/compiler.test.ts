@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { clearBuildCache } from '../buildCache';
 import { compilerArgs, CompilerSettings } from '../compiler';
-import { runCpp } from '../runner';
+import { runSolution } from '../runner';
 import { stressTest } from '../stress';
 
 suite('Compiler configuration', function () {
@@ -32,7 +32,7 @@ suite('Compiler configuration', function () {
         clearBuildCache();
         fs.rmSync(dir, { recursive: true, force: true });
     });
-    const run = (compiler: CompilerSettings = {}): Promise<any> => runCpp(dir, '', source, { compiler });
+    const run = (compiler: CompilerSettings = {}): Promise<any> => runSolution(source, '', { compiler });
 
     test('defaults to O2 and offers GNU standards, matching the settings', async () => {
         const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../../package.json'), 'utf8'));

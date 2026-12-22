@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { normalizeTaskUrl } from './sessions';
+import type { Language } from './language';
 
 // Keep in sync with CLICK_WINDOW_MS in web/submit_listener.js and TRACK_WINDOW_MS in
 // web/verdict.js and web/tracking.js. The user has CLICK_WINDOW_MS to review the filled
@@ -11,6 +12,7 @@ const SLACK_MS = 30000;
 
 export const terminal = new Set(['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE', 'OLE', 'IE', 'CLE', 'PE', 'QLE', 'FAIL']);
 export interface Verdict {
+    language?: Language;
     status: string;
     pending: boolean;
     link: string;
@@ -54,13 +56,13 @@ export class VerdictTracker {
                 return this.report({ ...data, token, url: key });
             }
         }
-        const result = { id: saved.id, status: data.status, pending: false, link: saved.link, ...metrics(data) };
+        const result = { language: saved.language, id: saved.id, status: data.status, pending: false, link: saved.link, ...metrics(data) };
         this.latest.set(key, result);
         this.notify(key, result);
         return true;
     }
 
-    begin(url: string, code: string) {
+    begin(url: string, code: string, language: Language = 'cpp') {
         const key = normalizeTaskUrl(url);
         const task = key.match(/^https:\/\/atcoder\.jp\/contests\/([\w-]+)\/tasks\/([\w-]+)$/);
         if (!task || !code.trim()) {
@@ -72,7 +74,7 @@ export class VerdictTracker {
         const token = randomUUID();
         const base = 'https://atcoder.jp/contests/' + task[1];
         const page = base + '/submit?taskScreenName=' + task[2] + '#companion-' + token;
-        const verdict = { status: 'queued', pending: true, link: base + '/submissions/me' };
+        const verdict = { language, status: 'queued', pending: true, link: base + '/submissions/me' };
         this.active.set(token, {
             key, page, code, verdict,
             timer: setTimeout(() => this.stop(token, 'unclaimed'), 45000)
@@ -82,16 +84,21 @@ export class VerdictTracker {
         return { token, page };
     }
 
-    claim(token: string, page: string) {
+    claim(token: string, page: string, supportsPython = false) {
         const attempt = this.active.get(token);
         if (!attempt?.code || attempt.page !== page) {
+            return;
+        }
+        // Older browser extensions always select C++. Never hand them Python code.
+        if (attempt.verdict.language === 'python' && !supportsPython) {
+            this.stop(token, 'update_browser');
             return;
         }
         const code = attempt.code;
         delete attempt.code;
         this.expireAfter(token, CLICK_WINDOW_MS + SLACK_MS);
         this.publish(token, { ...attempt.verdict, status: 'preparing' });
-        return { type: 'submit', code, url: attempt.key };
+        return { type: 'submit', code, url: attempt.key, language: attempt.verdict.language };
     }
 
     report(data: Record<string, unknown>) {
@@ -128,7 +135,7 @@ export class VerdictTracker {
             return false;
         }
         return this.publish(token, {
-            id, status, pending: !final,
+            language: previous.language, id, status, pending: !final,
             link: previous.link.replace(/\/[^/]+$/, '/' + id),
             ...metrics(data)
         });

@@ -19,11 +19,11 @@ function memento() {
     } as any;
 }
 
-async function submitWith(documents: any[], cppPath: string) {
+async function submitWith(documents: any[], sourcePath: string) {
     vscode.workspace.textDocuments = documents;
     const submitted: string[] = [];
     const provider = new TestcaseSidebarProvider();
-    provider.showProblem([], { url, cppPath, submit: async code => { submitted.push(code); } }, false);
+    provider.showProblem([], { url, sourcePath, submit: async code => { submitted.push(code); } }, false);
     const view = fakeView();
     provider.resolveWebviewView(view.view);
     await view.send({ type: 'submit', revision: String((provider as any).revision), problemUrl: url });
