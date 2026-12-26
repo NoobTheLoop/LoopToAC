@@ -1,5 +1,5 @@
 // Runs the offline browser fixtures in headless Chrome, Edge or Chromium.
-// Usage: node test-browser.cjs. Set CHROME_PATH to choose a browser.
+// Usage after npm run compile: node test-browser.cjs. Set CHROME_PATH to choose a browser.
 // Without a browser the run is skipped locally and fails on CI.
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
-const fixtures = ['samples.html', 'submit-form.html'];
+const fixtures = ['samples.html', 'submit-form.html', 'sidebar-cpp.html', 'sidebar-python.html'];
 
 function findBrowser() {
     if (process.env.CHROME_PATH) {
@@ -15,8 +15,9 @@ function findBrowser() {
     }
     const candidates = {
         win32: [
-            path.join(process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)', 'Microsoft\\Edge\\Application\\msedge.exe'),
+            // Some Windows Edge builds exit successfully without returning the DOM.
             path.join(process.env.PROGRAMFILES || 'C:\\Program Files', 'Google\\Chrome\\Application\\chrome.exe'),
+            path.join(process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)', 'Microsoft\\Edge\\Application\\msedge.exe'),
             path.join(process.env.PROGRAMFILES || 'C:\\Program Files', 'Microsoft\\Edge\\Application\\msedge.exe')
         ],
         darwin: [
@@ -32,9 +33,20 @@ function findBrowser() {
 function run(browser, fixture) {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'companion-browser-'));
     try {
+        let page = path.join(__dirname, 'src', 'test', fixture);
+        if (fixture.startsWith('sidebar-')) {
+            // Exercise the actual rendered webview with a stand-in for the VS Code host.
+            const { getHtml } = require('./out/ui/html');
+            const language = fixture === 'sidebar-python.html' ? 'python' : 'cpp';
+            const samples = Array.from({ length: 3 }, () => ({ input: '2', output: '4' }));
+            const checks = fs.readFileSync(path.join(__dirname, 'src', 'test', 'sidebar.js'), 'utf8');
+            page = path.join(profile, fixture);
+            fs.writeFileSync(page, getHtml(samples, { language }).replace('<script>',
+                () => `<pre></pre><script>${checks}</script><script>`));
+        }
         const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
             '--user-data-dir=' + profile, '--virtual-time-budget=60000',
-            '--dump-dom', pathToFileURL(path.join(__dirname, 'src', 'test', fixture)).href];
+            '--dump-dom', pathToFileURL(page).href];
         if (process.platform === 'linux') {
             // Ubuntu runners restrict the user namespaces Chrome's sandbox needs.
             args.unshift('--no-sandbox');

@@ -434,6 +434,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
                     reply({
                         type: 'result',
                         ok,
+                        autoCollapse: vscode.workspace.getConfiguration('atcoderhelper').get<boolean>('autoCollapsePassedTestCases', true),
                         actual: result.output,
                         cached: result.cached, durationMs: result.durationMs,
                         index: message.index

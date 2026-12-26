@@ -231,6 +231,12 @@
           "maximum": 64,
           "description": "Maximum stdout per local test case in MiB. Exceeding this limit stops the program and displays OLE with a 64 KiB preview. Debug output is counted separately."
         },
+        "atcoderhelper.autoCollapsePassedTestCases": {
+          "order": 3.5,
+          "type": "boolean",
+          "default": true,
+          "description": "Collapse passing test cases after a local run, including cases with debug output. Failed cases always expand."
+        },
         "atcoderhelper.timeLimitMs": {
           "order": 2,
           "type": "integer",
