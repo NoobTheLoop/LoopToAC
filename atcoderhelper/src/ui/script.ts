@@ -89,6 +89,10 @@ export const script = `
         }, undo ? 6000 : 2400);
     }
 
+    function isFailure(status) {
+        return ['wa', 'tle', 'ole', 'ce', 're'].includes(status);
+    }
+
     function updateSummary() {
         const cards = casesList.querySelectorAll('.card');
         let ac = 0;
@@ -111,19 +115,24 @@ export const script = `
             const segment = document.createElement('i');
             segment.dataset.status = status;
             segments.appendChild(segment);
-            card.querySelector('.case-toggle').setAttribute('aria-expanded', String(card.classList.contains('open')));
+            const open = card.classList.contains('open');
+            const toggle = card.querySelector('.case-toggle');
+            const body = card.querySelector('.card-body');
+            toggle.setAttribute('aria-expanded', String(open));
+            if (!open && body.contains(document.activeElement)) toggle.focus({ preventScroll: true });
+            body.inert = !open;
             card.querySelector('.btn-run-case').disabled = runDisabled;
             card.querySelector('.btn-delete-case').disabled = status === 'running';
             if (status === 'ac') {
                 ac++;
             } else if (status === 'cancelled') {
                 cancelled++;
-            } else if (['wa', 'tle', 'ole', 'ce', 're'].includes(status)) {
+            } else if (isFailure(status)) {
                 fail++;
             } else {
                 pending++;
             }
-            if (card.classList.contains('open')) {
+            if (open) {
                 openCount++;
             }
         });
@@ -277,11 +286,8 @@ export const script = `
         const panel = document.getElementById('debug' + index);
         if (!panel || !pendingRuns.has(index)) return;
         const log = panel.querySelector('pre');
-        if (panel.hidden) {
-            panel.hidden = false;
-            panel.closest('.card').classList.add('open');
-            updateSummary();
-        }
+        // Keep streaming into closed cases without moving the list mid-run.
+        panel.hidden = false;
         const follow = log.scrollHeight - log.scrollTop - log.clientHeight < 6;
         log.append(document.createTextNode(message.text));
         if (message.truncated) panel.querySelector('.debug-limit').hidden = false;
@@ -326,6 +332,24 @@ export const script = `
         });
     }
 
+    async function revealFirstFailure(failures, finishedRun) {
+        // Let cards above the failure finish closing before measuring its position.
+        const transitions = casesList.getAnimations({ subtree: true }).filter(a => a.transitionProperty === 'height');
+        await Promise.allSettled(transitions.map(a => a.finished));
+        if (runId !== finishedRun) return;
+        const card = failures.find(c => c.isConnected && c.classList.contains('open') && isFailure(c.dataset.status));
+        if (!card) return;
+        const header = document.querySelector('.topbar');
+        const top = getComputedStyle(header).position === 'sticky' ? header.offsetHeight + 8 : 8;
+        const bounds = card.getBoundingClientRect();
+        if (bounds.top < top || bounds.bottom > window.innerHeight) {
+            window.scrollBy({
+                top: bounds.top - top,
+                behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+            });
+        }
+    }
+
     async function runAll() {
         const cards = Array.from(casesList.querySelectorAll('.card'));
         if (cards.length === 0) {
@@ -337,6 +361,7 @@ export const script = `
 
         const batchLimit = timeLimitMs;
         const batchId = runId + 1;
+        const failures = [];
 
         for (let i = 0; i < cards.length; i++) {
             const idxAttr = cards[i].getAttribute('data-index');
@@ -349,13 +374,18 @@ export const script = `
             }
             progress = ' ' + (i + 1) + '/' + cards.length;
             const outcome = await runSingle(idx, batchLimit, batchId);
-            if (stopping || outcome === 'cancelled') break;
+            if (stopping || outcome === 'cancelled') {
+                stopping = true;
+                break;
+            }
+            if (isFailure(cards[i].dataset.status)) failures.push(cards[i]);
             if (outcome === 'compile_error') {
                 showToast('Compilation error', 'error');
                 break;
             }
         }
 
+        if (!stopping && failures.length) revealFirstFailure(failures, runId);
         progress = '';
         stopping = false;
         batching = false;
@@ -621,7 +651,7 @@ export const script = `
                     verdict: 'Accepted — Output matches expected',
                     durationText: durationText,
                     running: false,
-                    open: document.getElementById('debug' + index).hidden ? false : undefined
+                    open: message.autoCollapse === false ? undefined : false
                 });
             } else {
                 setCardState(index, {

@@ -36,13 +36,13 @@ const ICONS = {
     logo: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m4 22 8-14 8 14H4Z"/><path d="m17 16 4-7 7 13h-4"/></svg>'
 };
 
-function field(id: string, label: string, value: string, hint: string, readonly = false) {
+function field(id: string, label: string, value: string, readonly = false) {
     return `<div class="io-block">
         <div class="io-header">
             <label for="${id}">${label}</label>
             <button type="button" class="copy-btn" data-copy-target="${id}" title="Copy ${label}" aria-label="Copy ${label}">${ICONS.copy}</button>
         </div>
-        <textarea id="${id}" rows="2" spellcheck="false" placeholder="${hint}" ${readonly ? 'readonly' : ''}>
+        <textarea id="${id}" rows="2" spellcheck="false"${readonly ? ' readonly' : ''}>
 ${escapeHtml(value)}</textarea>
     </div>`;
 }
@@ -60,10 +60,10 @@ function renderCard(index: number | string, input: string, output: string, pytho
             <button class="btn-delete-case" title="Delete case" aria-label="Delete case">${ICONS.trash}</button>
         </div>
         <div class="card-body" id="body${index}">
-            ${field('input' + index, 'Input', input, 'Enter input')}
+            ${field('input' + index, 'Input', input)}
             <div class="io-grid">
-                ${field('expected' + index, 'Expected', output, 'Expected output')}
-                ${field('actual' + index, 'Your output', '', 'Run to see output', true)}
+                ${field('expected' + index, 'Expected', output)}
+                ${field('actual' + index, 'Your output', '', true)}
             </div>
             <section class="debug" id="debug${index}" aria-label="Debug output" hidden>
                 <div class="debug-bar">

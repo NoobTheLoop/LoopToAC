@@ -175,6 +175,10 @@ suite('Extension activation and local server', function () {
         assert.deepEqual((testcaseSidebar as any)._samples, body.samples);
         await action('run', { input: '1', expected: '2', index: 0, runId: 1 });
         assert.equal(view.posted.at(-1).ok, true);
+        assert.equal(view.posted.at(-1).autoCollapse, true);
+        settings.autoCollapsePassedTestCases = false;
+        await action('run', { input: '1', expected: '2', index: 0, runId: 2 });
+        assert.equal(view.posted.at(-1).autoCollapse, false, 'the next run uses the new setting without reloading');
         let page = '';
         vscode.env.openExternal = async (uri: any) => { page = uri.toString(); return true; };
         const claim = async (supportsPython: boolean) => {

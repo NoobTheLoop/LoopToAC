@@ -17,6 +17,7 @@ For Python, Companion runs `python` on Windows and `python3` elsewhere. Use **Py
 ## Daily use
 
 - Choose **Run All** or run one case. Use `std::cerr` in C++ or `print(value, file=sys.stderr)` after `import sys` in Python for debug output. Press **Ctrl+Alt+.** to stop a local run.
+- Passing cases collapse automatically. Click a case heading to review its output and debug log. Failed cases expand, and **Run All** scrolls to the first failure if needed. To keep passing cases as you left them, turn off `atcoderhelper.autoCollapsePassedTestCases` in Settings.
 - Turn on **Online Judge** below **Run All** to compile your solution with `ONLINE_JUDGE` defined and `LOCAL` undefined. This skips code guarded by `#ifndef ONLINE_JUDGE`, including local file redirection. The switch also applies to your solution during stress tests. Generators, references and submissions stay unchanged.
 - The switch is off by default and syncs with `atcoderhelper.onlineJudge` in VS Code Settings. Turning it off restores your normal preset and custom flags. Remove any manual `-DONLINE_JUDGE` flag if you want the switch to control the macro.
 - Switch between linked solution files to restore saved cases. Use the **Testcases** gear to configure starter templates, compiler flags and local limits.

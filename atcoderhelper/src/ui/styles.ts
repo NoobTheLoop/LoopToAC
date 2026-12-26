@@ -15,6 +15,25 @@ export const styles = `
     --tle: #ffcb79;
     --font-mono: var(--vscode-editor-font-family, Consolas, monospace);
 }
+@media (any-hover: hover) and (forced-colors: none) {
+    /* Override the webview's scrollbar-color so Chromium honors the custom thumb. */
+    :root { scrollbar-color: auto; }
+    :is(html, body)::-webkit-scrollbar { width: 7px; }
+    :is(html, body)::-webkit-scrollbar-thumb {
+        /* Keep a 7px drag target around the 3px line, even while hidden. */
+        border: 2px solid transparent; border-radius: 8px;
+        background: transparent; background-clip: padding-box;
+    }
+    :is(html, body):hover::-webkit-scrollbar-thumb {
+        background-color: var(--vscode-scrollbarSlider-background, var(--muted));
+    }
+    :is(html, body)::-webkit-scrollbar-thumb:hover {
+        background-color: var(--vscode-scrollbarSlider-hoverBackground, var(--muted));
+    }
+    :is(html, body)::-webkit-scrollbar-thumb:active {
+        background-color: var(--vscode-scrollbarSlider-activeBackground, var(--text));
+    }
+}
 body.vscode-light, body.vscode-high-contrast-light {
     color-scheme: light;
     --line: color-mix(in srgb, var(--text) 17%, var(--bg));
@@ -188,8 +207,17 @@ svg { width: 15px; height: 15px; flex-shrink: 0; }
 }
 .btn-run-case, .btn-delete-case { width: 27px; height: 27px; }
 .btn-delete-case:hover:enabled { color: var(--wa); }
-.card-body { display: none; padding: 6px 11px 12px; }
-.open .card-body { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
+.card-body {
+    display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 10px;
+    height: 0; padding: 0 11px; overflow: clip; visibility: hidden;
+}
+.open .card-body { height: auto; padding-block: 6px 12px; visibility: visible; }
+@supports (interpolate-size: allow-keywords) {
+    .card-body {
+        interpolate-size: allow-keywords;
+        transition: height .16s ease, padding-block .16s ease, visibility .16s;
+    }
+}
 .io-grid { display: grid; gap: 9px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 315px) { .io-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 .io-header { color: var(--muted); font-size: 11.5px; font-weight: 550; margin-bottom: 3px; }
@@ -202,7 +230,6 @@ textarea {
     font: 12px/1.5 var(--font-mono); resize: vertical; tab-size: 4;
     scroll-margin-top: 220px;
 }
-textarea::placeholder { color: var(--muted); font-family: var(--vscode-font-family, 'Segoe UI', sans-serif); font-size: 11px; }
 textarea:focus { border-color: var(--accent); outline: 2px solid color-mix(in srgb, var(--accent) 17%, transparent); }
 .card:not([data-status=running]) textarea[readonly] { border-color: color-mix(in srgb, var(--tone, var(--line)) 50%, var(--line)); }
 .verdict-banner { color: var(--tone); font-size: 12px; overflow-wrap: anywhere; }
