@@ -5,6 +5,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { VerdictTracker } = require('../../out/verdicts');
 const script = file => fs.readFileSync(path.join(__dirname, '../../../web', file), 'utf8');
+function worker(options) {
+    const context = vm.createContext({ ...options, importScripts: file => vm.runInContext(script(file), context) });
+    vm.runInContext(script('background.js'), context);
+}
 const contest = '/contests/abc488';
 const task = contest + '/tasks/abc488_a';
 const url = 'https://atcoder.jp' + task;
@@ -14,17 +18,18 @@ const row = (id, status, name = task, language = 'C++23') => ({
         .map((textContent, i) => ({ textContent, querySelector: () => i === 1 }))
 });
 
-function setup(t, language = 'cpp') {
+function setup(t, language = 'cpp', problem = url) {
     let now = 1000000, closed = false, next = 0, onMessage, receive;
     const queue = new Map(), reads = [], pages = [], events = [];
     const tracker = new VerdictTracker((_, verdict) => events.push(verdict.status));
     t.after(() => tracker.dispose());
-    const { token, page } = tracker.begin(url, 'solution', language);
+    const { token, page } = tracker.begin(problem, 'solution', language);
     tracker.claim(token, page, true);
     const sent = now;
     const bridge = async (address, options) => {
         if (address.startsWith('https://')) {
-            assert.equal(address, 'https://atcoder.jp' + contest + '/submissions/me');
+            assert.equal(address, problem === url ? 'https://atcoder.jp' + contest + '/submissions/me'
+                : 'https://codeforces.com/contest/4/my?locale=en');
             assert.equal(options.body, undefined);
             reads.push(address);
             const rows = pages.shift();
@@ -58,15 +63,16 @@ function setup(t, language = 'cpp') {
                     return { querySelectorAll: () => rows, querySelector: s => s.includes('thead') };
                 } }
             });
+            vm.runInContext(script('codeforces.js'), context);
             vm.runInContext(script('verdict.js'), context);
             vm.runInContext(script('tracking.js'), context);
         } }
     };
-    vm.runInNewContext(script('background.js'), { chrome, URL, AbortSignal, fetch: bridge });
+    worker({ chrome, URL, AbortSignal, fetch: bridge });
     return {
         pages, reads, events, tracker, closed: () => closed,
         report: (status, id) => new Promise(resolve => {
-            const message = { type: 'companionVerdict', token, url, status, id, before: 100, sent, language };
+            const message = { type: 'companionVerdict', token, url: problem, status, id, before: 100, sent, language };
             assert.equal(onMessage(message, { id: 'local', url: page }, resolve), true);
         }),
         async tick() {
@@ -155,10 +161,10 @@ function importBridge(reply = () => ({ ok: true, status: 200, json: async () => 
         action: { onClicked: { addListener() {} } },
         runtime: { id: 'local', onMessage: { addListener(fn) { onMessage = fn; } } }
     };
-    vm.runInNewContext(script('background.js'), {
+    worker({
         chrome, URL, AbortSignal,
         fetch: async (address, options) => {
-            calls.push({ address, body: JSON.parse(options.body) });
+            calls.push({ address, body: options.body ? JSON.parse(options.body) : undefined });
             return reply(address);
         }
     });
@@ -170,6 +176,66 @@ function importBridge(reply = () => ({ ok: true, status: 200, json: async () => 
     });
     return { calls, send };
 }
+
+test('Codeforces imports derive the canonical task and public schedule from the tab', async () => {
+    const b = importBridge(() => ({ ok: true, json: async () => ({ result: [
+        { id: 4, startTimeSeconds: 20, durationSeconds: 60 }
+    ] }) }));
+    const message = { type: 'companionImport', title: 'A. Demo', url, samples: [], timeLimitMs: 1500 };
+    const sender = { url: 'https://codeforces.com/problemset/problem/4/A?locale=en' };
+    const root = 'https://codeforces.com/contest/4';
+    assert.deepEqual(await b.send(message, sender), { ok: true });
+    assert.deepEqual(await b.send({ type: 'companionContest' }, { url: root }), { ok: true });
+    const schedule = { start: 20000, end: 80000 };
+    assert.deepEqual(b.calls, [
+        { address: 'https://codeforces.com/api/contest.list?gym=false', body: undefined },
+        { address: 'http://localhost:10043/', body: { url: root + '/problem/A', title: 'A. Demo', samples: [], timeLimitMs: 1500, schedule } },
+        { address: 'http://localhost:10043/contest', body: { url: root, schedule } }
+    ]);
+    for (const url of ['https://codeforces.com.example/contest/4/problem/A', root + '/my', root + '/submit', root]) {
+        assert.equal(await b.send(message, { url }), 'ignored');
+    }
+    assert.equal(await b.send({ type: 'companionClaim', page: root + '/submit' }, sender), 'ignored');
+    assert.equal(await b.send({ type: 'companionClaim', page: 'https://atcoder.jp/contests/abc/submit' },
+        { url: root + '/submit' }), 'ignored');
+    assert.equal(b.calls.length, 3);
+});
+
+test('Codeforces imports work without a schedule', async () => {
+    const b = importBridge(address => {
+        if (address.startsWith('https:')) {throw new Error('API unavailable');}
+        return { ok: true };
+    });
+    const message = { type: 'companionImport', title: 'B1. Test', samples: [] };
+    for (const path of ['/gym/101/problem/B1', '/group/Team123/contest/102/problem/B1', '/contest/4/problem/B1']) {
+        const url = 'https://codeforces.com' + path;
+        assert.deepEqual(await b.send(message, { url }), { ok: true });
+        assert.equal(b.calls.at(-1).body.url, url);
+        assert.equal(b.calls.at(-1).body.schedule, undefined);
+    }
+});
+
+test('Codeforces background tracking pins the correct language and ID after the tab closes', async t => {
+    const problem = 'https://codeforces.com/contest/4/problem/A';
+    const s = setup(t, 'python', problem);
+    const submission = (id, verdict, lang = 'PyPy 3.10') => ({
+        getAttribute: () => id, cells: [{}, { textContent: lang }],
+        querySelector(selector) {
+            if (selector.startsWith('a[')) {return {
+                getAttribute: () => '/problemset/problem/4/A', closest: () => ({ cellIndex: 0 })
+            };}
+            if (selector.startsWith('[submissionVerdict]')) {return { getAttribute: () => verdict };}
+            return null;
+        }
+    });
+    assert.equal(await s.report('confirming'), 'tracking');
+    s.pages.push([submission('101', 'TESTING'), submission('102', 'OK', 'GNU C++20')],
+        [submission('101', 'PRETESTS_PASSED')], [submission('103', 'WRONG_ANSWER'), submission('101', 'OK')]);
+    for (let i = 0; i < 3; i++) {await s.tick();}
+    assert.deepEqual(s.events.slice(2), ['confirming', 'Judging', 'Pretests passed', 'AC']);
+    assert.equal(s.tracker.get(problem).link, 'https://codeforces.com/contest/4/submission/101');
+    assert.equal(s.tracker.get(problem).pending, false);
+});
 
 test('imports go through the worker to fixed endpoints, with the sender page as the URL', async () => {
     const b = importBridge();

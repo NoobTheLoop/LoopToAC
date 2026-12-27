@@ -3,10 +3,13 @@ globalThis.atcoderVerdicts = (() => {
     const storageKey = 'atcoder-companion:attempt';
     // How long judging is followed after the click. Keep in sync with src/verdicts.ts.
     const TRACK_WINDOW_MS = 210000;
-    const finals = /^(AC|WA|TLE|MLE|RE|CE|OLE|IE|CLE|PE|QLE|FAIL)$/;
+    const finals = /^(AC|WA|TLE|MLE|RE|CE|OLE|IE|CLE|PE|QLE|FAIL|HACKED|SKIPPED|REJECTED|CHALLENGED|PARTIAL|ILE)$/;
+    const cf = globalThis.companionCodeforces;
+    const isCodeforces = contest => !contest.startsWith('/contests/');
     const text = el => (el?.textContent || '').replace(/\s+/g, ' ').trim();
 
     function readRows(doc, contest) {
+        if (isCodeforces(contest)) return cf.readRows(doc, contest);
         const rows = [];
         for (const row of doc.querySelectorAll('table tbody tr')) {
             const links = [...row.querySelectorAll('a[href]')].map(a => new URL(a.getAttribute('href'), 'https://atcoder.jp').pathname);
@@ -39,6 +42,7 @@ globalThis.atcoderVerdicts = (() => {
     }
 
     async function list(contest) {
+        if (isCodeforces(contest)) return cf.list(contest);
         const response = await fetch('https://atcoder.jp' + contest + '/submissions/me', {
             credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(10000)
         });
@@ -63,6 +67,10 @@ globalThis.atcoderVerdicts = (() => {
     }
 
     function readDetail(doc, contest, id) {
+        if (isCodeforces(contest)) {
+            const row = cf.readRows(doc, contest, id)[0];
+            return row && finals.test(row.status) ? row : undefined;
+        }
         const cell = doc.querySelector('#judge-status');
         const table = cell?.closest('table');
         const status = text(cell);
@@ -110,13 +118,19 @@ globalThis.atcoderVerdicts = (() => {
     }
 
     async function follow() {
-        const detail = location.pathname.match(/^(\/contests\/[\w-]+)\/submissions\/(\d{1,16})\/?$/);
+        const page = cf?.page(location.href);
+        const detail = page?.id ? [null, page.contest, page.id]
+            : location.pathname.match(/^(\/contests\/[\w-]+)\/submissions\/(\d{1,16})\/?$/);
         if (detail) void followDetail(detail);
         const raw = sessionStorage.getItem(storageKey);
         if (!raw) return;
         let job;
         try { job = JSON.parse(raw); } catch { return; }
-        if (!/^\/contests\/[\w-]+$/.test(job.contest) ||
+        if (page) {
+            const info = cf.page(job.url);
+            if (!info?.task || info.task !== job.task || info.contest !== job.contest ||
+                page.contest !== job.contest || !['my', 'submit'].includes(page.route)) return;
+        } else if (!/^\/contests\/[\w-]+$/.test(job.contest) ||
             !location.pathname.startsWith(job.contest + '/')) return;
         if (Date.now() > job.until) {
             sessionStorage.removeItem(storageKey);
@@ -127,7 +141,7 @@ globalThis.atcoderVerdicts = (() => {
             await report(job, 'unknown');
             return;
         }
-        const myPage = location.pathname === job.contest + '/submissions/me';
+        const myPage = page ? page.route === 'my' : location.pathname === job.contest + '/submissions/me';
         const clear = () => sessionStorage.removeItem(storageKey);
         let last = '';
         let nextFetch = myPage ? Date.now() + 4000 : 0;

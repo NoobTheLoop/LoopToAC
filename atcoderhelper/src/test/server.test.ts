@@ -148,6 +148,68 @@ suite('Extension activation and local server', function () {
         assert.match(view.posted.filter(m => m.type === 'submit_error').at(-1)?.error, /Already tracking/);
     });
 
+    test('Codeforces archive and contest links share a solution, cases, and one tracked submission', async () => {
+        const url = 'https://codeforces.com/contest/4/problem/A';
+        const archive = 'https://codeforces.com/problemset/problem/4/A?locale=en#examples';
+        const view = fakeView();
+        testcaseSidebar.resolveWebviewView(view.view);
+        const action = (type: string, args = {}) => view.send({
+            type, ...args, revision: view.view.webview.html.match(/data-revision="(\d+)"/)[1], problemUrl: url
+        });
+        const post = (link: string) => send('POST', '/', { body: {
+            url: link, title: 'A. Watermelon', samples: [sample('8', 'YES')], timeLimitMs: 1000
+        } });
+        vscode.workspace.openTextDocument = async (file: string) =>
+            fakeDocument('file', file, fs.readFileSync(file, 'utf8'));
+        assert.equal((await post(archive)).status, 200);
+        assert.match(view.view.webview.html, /data-site="Codeforces"/);
+        assert.match(view.view.webview.html, /class="subtitle" title="Watermelon"/);
+        assert.match(view.view.webview.html, /data-ms="1000"/);
+        assert.match(view.view.webview.html, /data-url="https:\/\/codeforces.com\/contest\/4\/my"/);
+        const cpp = path.join(app.dir, 'CF 4 A.cpp');
+        assert.match(fs.readFileSync(cpp, 'utf8'), /int main/);
+        fs.writeFileSync(cpp, '// preserve');
+        const edited = [sample('2', 'NO')];
+        await action('samples_updated', { samples: edited });
+        assert.equal((await post(url)).status, 200);
+        assert.equal(fs.readFileSync(cpp, 'utf8'), '// preserve');
+        assert.deepEqual((testcaseSidebar as any)._samples, edited);
+        await action('switch_language', { language: 'python' });
+        const file = path.join(app.dir, 'CF 4 A.py');
+        assert.match(fs.readFileSync(file, 'utf8'), /def solve/);
+        const code = 'n = int(input())\nprint("YES" if n > 2 and n % 2 == 0 else "NO")';
+        fs.writeFileSync(file, code);
+        await action('run', { input: '8', expected: 'YES', index: 0, runId: 1 });
+        assert.equal(view.posted.at(-1).ok, true);
+        let page = '';
+        vscode.env.openExternal = async (uri: any) => { page = uri.toString(); return true; };
+        await action('submit');
+        assert.match(page, /^https:\/\/codeforces\.com\/contest\/4\/submit#companion-[\da-f-]{36}$/);
+        const token = page.split('#companion-')[1];
+        const claim = (link: string) => send('POST', '/claim', { body: { token, url: link, supportsPython: true } });
+        assert.equal((await claim(page.replace('/4/', '/5/'))).body.type, 'none');
+        assert.deepEqual((await claim(page)).body, { type: 'submit', code, url, language: 'python' });
+        assert.equal((await claim(page)).body.type, 'none');
+        const row = { token, url, id: '321', status: 'Pretests passed' };
+        assert.equal((await send('POST', '/verdict', { body: row })).status, 204);
+        assert.equal(testcaseSidebar.history?.latest(archive)?.pending, true);
+        assert.equal((await send('POST', '/verdict/detail', { body: { ...row, url: task, status: 'AC' } })).status, 409);
+        assert.equal((await send('POST', '/verdict/detail', { body: { ...row, status: 'AC', time: '15 ms' } })).status, 204);
+        const saved = testcaseSidebar.history?.latest(url);
+        assert.equal(saved?.link, 'https://codeforces.com/contest/4/submission/321');
+        assert.equal(saved?.status, 'AC');
+        assert.equal(saved?.time, '15 ms');
+        assert.equal(saved?.pending, false);
+    });
+
+    test('Codeforces imports reject malformed, unrelated or lookalike pages', async () => {
+        for (const url of ['http://codeforces.com/contest/4/problem/A', 'https://codeforces.com.example/contest/4/problem/A',
+            'https://codeforces.com/contest/4/problem/A/extra', 'https://codeforces.com/contest/4/submit',
+            'https://codeforces.com/contest/4/problem/..', 'https://codeforces.com/problemset/problem/../A']) {
+            assert.equal((await send('POST', '/', { body: { url, samples: [] } })).status, 400);
+        }
+    });
+
     test('imports Python, switches languages, runs the linked file and protects old browsers', async () => {
         settings.defaultLanguage = 'python';
         vscode.workspace.openTextDocument = async (file: string) =>

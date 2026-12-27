@@ -16,6 +16,20 @@ function storage() {
 const fail = (err: unknown) => { throw err; };
 
 suite('Submission history', () => {
+    test('the same submission number on different judges stays separate across restarts', async () => {
+        const db = storage();
+        const history = new SubmissionHistory(db, fail);
+        const archive = 'https://codeforces.com/problemset/problem/1234/B2';
+        history.record(a, 'A', result);
+        history.record(archive, 'B2. Demo', { ...result, status: 'WA', language: 'python' });
+        await history.flush();
+        const restored = new SubmissionHistory(db, fail);
+        assert.equal(restored.entries.length, 2);
+        assert.equal(restored.latest(a)?.status, 'AC');
+        assert.equal(restored.latest(archive)?.name, 'CF 1234 B2');
+        assert.equal(restored.latest('https://codeforces.com/contest/1234/problem/B2')?.link,
+            'https://codeforces.com/contest/1234/submission/321');
+    });
     test('a new detail tab finalizes the same ID and stops stale updates', async () => {
         const db = storage();
         const history = new SubmissionHistory(db, fail);

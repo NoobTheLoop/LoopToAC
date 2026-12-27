@@ -34,7 +34,7 @@ export class ContestTimer implements vscode.Disposable {
         this.selected = saved?.selected;
         this.practice = isSchedule(saved?.practice) ? saved.practice : undefined;
         this.hidden = saved?.hidden ?? false;
-        this.bar.name = 'AtCoder contest timer';
+        this.bar.name = 'Contest timer';
         this.bar.command = 'atcoderhelper.contestTimer';
         this.refresh();
     }
@@ -141,7 +141,7 @@ export class ContestTimer implements vscode.Disposable {
         if (!practice && this.official) {
             choices.push({ label: this.hidden ? 'Show contest timer' : 'Hide contest timer', action: 'hide' });
         }
-        const choice = await vscode.window.showQuickPick(choices, { title: 'AtCoder contest timer' });
+        const choice = await vscode.window.showQuickPick(choices, { title: 'Contest timer' });
         if (!choice || this.practice !== practice) {
             return;
         }

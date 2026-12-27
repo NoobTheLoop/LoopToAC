@@ -1,3 +1,5 @@
+import { codeforcesContest, taskInfo } from './platform';
+
 export interface Schedule {
     start: number;
     end: number;
@@ -8,6 +10,10 @@ export interface Practice extends Schedule {
 }
 
 export function contestId(url: string) {
+    if (url.startsWith('https://codeforces.com/')) {
+        const overview = url.replace(/[?#].*$/, '').replace(/\/(?:problems\/?)?$/, '');
+        return taskInfo(url)?.contest ?? codeforcesContest(overview);
+    }
     return /^https:\/\/atcoder\.jp\/contests\/([\w-]+)(?:\/tasks(?:\/[\w-]+)?)?\/?(?:[?#].*)?$/.exec(url)?.[1];
 }
 

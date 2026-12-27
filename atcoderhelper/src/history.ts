@@ -1,6 +1,7 @@
 import type { Memento } from 'vscode';
 import { normalizeTaskUrl, problemName } from './sessions';
 import type { Verdict } from './verdicts';
+import { taskInfo } from './platform';
 
 export interface Submission extends Verdict {
     id: string;
@@ -13,16 +14,16 @@ const storageKey = 'atcoderhelper.submissions.v1';
 const maxEntries = 200;
 
 function makeEntry(task: string, name: string, recordedAt: number, verdict: Verdict): Submission | undefined {
-    const contest = /^https:\/\/atcoder\.jp\/contests\/([\w-]+)\/tasks\/[\w-]+$/.exec(task);
+    const info = typeof task === 'string' && taskInfo(task);
     const { id, status, pending, time, memory } = verdict;
-    if (!contest || typeof id !== 'string' || !/^\d{1,16}$/.test(id)
+    if (!info || typeof id !== 'string' || !/^\d{1,16}$/.test(id)
         || typeof name !== 'string' || typeof status !== 'string' || !Number.isFinite(recordedAt)) {
         return;
     }
     return {
-        task, name, recordedAt, status, pending, id, time, memory,
+        task: info.url, name, recordedAt, status, pending, id, time, memory,
         language: verdict.language === 'python' ? 'python' : 'cpp',
-        link: 'https://atcoder.jp/contests/' + contest[1] + '/submissions/' + id
+        link: info.detail + id
     };
 }
 

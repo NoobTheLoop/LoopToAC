@@ -32,6 +32,9 @@ suite('Contest timer', () => {
     test('validates contest URLs and schedule bounds', () => {
         assert.equal(contestId('https://atcoder.jp/contests/foo-1/tasks/foo_a?lang=en'), 'foo-1');
         assert.equal(contestId('https://example.org/contests/abc350'), undefined);
+        assert.equal(contestId('https://codeforces.com/contest/1234/problems?locale=en'), 'CF 1234');
+        assert.equal(contestId('https://codeforces.com/problemset/problem/1234/A'), 'CF 1234');
+        assert.equal(contestId('https://codeforces.com/contest/1234/my'), undefined);
         assert.ok(isSchedule(timer));
         for (const s of [null, { start, end: start }, { start, end: Infinity }, { start: '1', end }]) {
             assert.ok(!isSchedule(s));

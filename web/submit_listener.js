@@ -19,6 +19,7 @@
     }
     const task = new URL(data.url).pathname;
     const contest = location.pathname.slice(0, -'/submit'.length);
+    const cf = globalThis.companionCodeforces?.page(data.url);
     const job = { token, url: data.url, contest, task, language: data.language ?? 'cpp' };
     let submitted = false;
     let ready = false;
@@ -35,6 +36,9 @@
     // itself also navigates away, but by then the attempt is already marked submitted.
     window.addEventListener('pagehide', blocked, { once: true });
     try {
+        if (cf && (!cf.index || cf.contest !== contest || location.origin !== globalThis.companionCodeforces.origin)) {
+            return blocked();
+        }
         const before = await tracker.list(contest);
         if (interrupted) return blocked();
         job.before = Math.max(0, ...before.map(row => Number(row.id)));
@@ -43,10 +47,10 @@
         document.addEventListener('submit', event => {
             if (submitted) return;
             if (script.isConnected) script.dataset.cancelled = 'true';
-            const selected = event.target.querySelector('[name="data.TaskScreenName"]');
+            const selected = event.target.querySelector(cf ? '[name="submittedProblemIndex"]' : '[name="data.TaskScreenName"]');
             if (!ready) return blocked();
             // inject.js flags a click after the task, language or source was changed.
-            if (changed || !selected || task !== contest + '/tasks/' + selected.value) return finish('changed');
+            if (changed || !selected || task !== contest + (cf ? '/problem/' : '/tasks/') + selected.value) return finish('changed');
             submitted = true;
             clearTimeout(watchdog);
             job.sent = Date.now();

@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "AtCoder Companion",
-  "version": "1.4.0",
+  "version": "1.5.0",
+  "description": "Import AtCoder and Codeforces problems into VS Code, submit solutions and follow verdicts.",
   "permissions": [
     "activeTab",
     "scripting",
@@ -9,6 +10,7 @@
   ],
   "host_permissions": [
     "https://atcoder.jp/*",
+    "https://codeforces.com/*",
     "http://localhost:10043/*"
   ],
   "background": {
@@ -25,6 +27,22 @@
         "submit_listener.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://codeforces.com/contest/*/submit*",
+        "https://codeforces.com/contest/*/my*",
+        "https://codeforces.com/contest/*/submission/*",
+        "https://codeforces.com/gym/*/submit*",
+        "https://codeforces.com/gym/*/my*",
+        "https://codeforces.com/gym/*/submission/*",
+        "https://codeforces.com/group/*/contest/*/submit*",
+        "https://codeforces.com/group/*/contest/*/my*",
+        "https://codeforces.com/group/*/contest/*/submission/*",
+        "https://codeforces.com/problemset/submission/*"
+      ],
+      "js": ["codeforces.js", "verdict.js", "submit_listener.js"],
+      "run_at": "document_idle"
     }
   ],
   "icons": {
@@ -33,7 +51,7 @@
     "128": "image/round-add-button.png"
   },
   "action": {
-    "default_title": "AtCoder Companion"
+    "default_title": "Import from AtCoder or Codeforces"
   },
   "web_accessible_resources": [
     {
@@ -41,7 +59,8 @@
         "inject.js"
       ],
       "matches": [
-        "https://atcoder.jp/*"
+        "https://atcoder.jp/*",
+        "https://codeforces.com/*"
       ]
     }
   ]

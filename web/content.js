@@ -37,6 +37,20 @@
     }
 
     async function sendProblemToVSCode() {
+        if (location.origin === 'https://codeforces.com') {
+            try {
+                const cf = globalThis.companionCodeforces;
+                const page = cf.page(location.href);
+                const message = page?.task ? { type: 'companionImport', ...cf.problem(document) }
+                    : page?.route === 'problems' ? { type: 'companionContest' } : undefined;
+                if (!message) throw new Error('Open a Codeforces problem or contest first.');
+                const result = await chrome.runtime.sendMessage(message);
+                if (!result?.ok) throw new Error(result?.error || 'Reload the browser extension.');
+            } catch (error) {
+                alert('AtCoder Companion: ' + error.message);
+            }
+            return;
+        }
         const task = /^\/contests\/[\w-]+\/tasks\/[\w-]+\/?$/.test(location.pathname);
         const overview = /^\/contests\/[\w-]+(?:\/tasks)?\/?$/.test(location.pathname);
         if (!task && !overview) {

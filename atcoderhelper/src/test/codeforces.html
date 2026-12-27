@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Codeforces import, verdict and submission checks</title>
+<pre></pre>
+<script src="../../../web/codeforces.js"></script>
+<script src="../../../web/verdict.js"></script>
+<script>
+const cf = globalThis.companionCodeforces;
+const tracker = globalThis.atcoderVerdicts;
+const log = document.querySelector('pre');
+const check = (name, ok) => { log.textContent += name + (ok ? ' PASS\n' : ' FAIL\n'); };
+const parse = html => new DOMParser().parseFromString(html, 'text/html');
+const url = 'https://codeforces.com/contest/4/problem/A';
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function submit(language, mode) {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const doc = frame.contentDocument;
+    const code = language === 'python' ? 'print(8)' : 'int main() {}';
+    const destination = mode === 'wrong' ? '5' : '4';
+    doc.body.innerHTML = '<form method="post" action="https://codeforces.com/contest/' + destination + '/submit">' +
+        '<input type="hidden" name="action" value="submitSolutionFormSubmitted">' +
+        '<select name="submittedProblemIndex"><option>B</option><option>A</option></select>' +
+        '<select name="programTypeId"><option value="7">Python 2.7</option><option value="2">GNU G++20</option>' +
+        '<option value="3">PyPy 3.10</option><option value="4">Python 3.13</option></select>' +
+        '<textarea name="source"></textarea><input type="file" name="sourceFile"><input class="submit" type="submit"></form>';
+    const form = doc.querySelector('form');
+    const fields = form.elements;
+    if (mode === 'empty') form.setAttribute('action', '');
+    if (mode === 'relative') {
+        const base = doc.createElement('base');
+        base.href = 'https://codeforces.com/contest/4/';
+        doc.head.append(base);
+        form.setAttribute('action', 'submit');
+    }
+    if (mode === 'locked') fields.submittedProblemIndex.options[1].disabled = true;
+    let sent = 0, blocked = false, requested = false;
+    doc.addEventListener('submit', event => { event.preventDefault(); sent++; });
+    doc.addEventListener('companion-blocked', () => { blocked = true; });
+    doc.addEventListener('companion-request-click', () => {
+        requested = true;
+        if (mode === 'edit') fields.source.value = 'changed';
+        if (mode === 'cancel') return;
+        doc.dispatchEvent(new Event('companion-click'));
+        doc.dispatchEvent(new Event('companion-click'));
+    });
+    const script = doc.createElement('script');
+    Object.assign(script.dataset, { code, language, url, deadline: String(Date.now() + 300000) });
+    script.src = new URL('../../../web/inject.js', location.href);
+    await new Promise((resolve, reject) => {
+        script.onload = resolve;
+        script.onerror = reject;
+        doc.head.append(script);
+    });
+    await sleep(600);
+    if (mode === 'normal' || mode === 'relative') {
+        check(language + ' ' + mode + ' action fills source, problem and language and submits once',
+            fields.source.value === code && fields.submittedProblemIndex.value === 'A' &&
+            fields.programTypeId.value === (language === 'python' ? '4' : '2') && sent === 1 && requested && !blocked);
+    } else {
+        check('does not submit after ' + mode, sent === 0 && (mode === 'cancel' ? requested : blocked));
+    }
+    frame.remove();
+}
+
+(async () => {
+    const archive = cf.page('https://codeforces.com/problemset/problem/4/a?locale=en');
+    check('contest and archive agree', archive.task === cf.page(url).task && archive.task === '/contest/4/problem/A');
+    check('reject lookalike', !cf.page('https://codeforces.com.example/contest/4/problem/A'));
+    const statement = parse('<div class="problem-statement"><div class="header"><div class="title">B2. Demo</div>' +
+        '<div class="time-limit"><div>time limit per test</div>1.5 seconds</div></div>' +
+        '<div class="sample-test"><div class="input"><pre><div class="test-example-line">2</div>' +
+        '<div class="test-example-line">x  y</div><div>z</div></pre></div>' +
+        '<div class="output"><pre>1<br>2<br></pre></div>' +
+        '<div class="input"><pre>3\n4<button>Copy</button></pre></div><div class="output"><pre>&lt;ok&gt;</pre></div></div></div>');
+    const result = cf.problem(statement);
+    check('title and fractional limit', result.title === 'B2. Demo' && result.timeLimitMs === 1500);
+    check('line wrappers keep spaces', result.samples[0].input === '2\nx  y\nz');
+    check('old sample line breaks', result.samples[0].output === '1\n2\n');
+    check('multiple pairs and entity decoding', result.samples.length === 2 &&
+        result.samples[1].input === '3\n4' && result.samples[1].output === '<ok>');
+    statement.querySelector('.time-limit').textContent = 'ограничение по времени на тест 0,75 секунды';
+    check('localized limit', cf.problem(statement).timeLimitMs === 750);
+    let rejected = false;
+    try { cf.problem(parse('<h1>Waiting for verification</h1>')); } catch { rejected = true; }
+    check('unloaded statement cannot replace cases', rejected);
+
+    const status = parse('<table class="status-frame-datatable"><tr data-submission-id="123"><td>123</td>' +
+        '<td><a href="/problemset/problem/4/A">A - Demo</a></td><td>GNU C++20 (64)</td>' +
+        '<td><span class="submissionVerdictWrapper" submissionVerdict="TESTING">Running on test 6</span></td>' +
+        '<td class="time-consumed-cell">15&nbsp;ms</td><td class="memory-consumed-cell">256 KB</td></tr></table>');
+    const row = () => tracker.readRows(status, '/contest/4')[0];
+    check('ID, task and language', row().id === '123' && row().task === archive.task && row().language === 'cpp');
+    check('live progress', row().status === 'Testing on test 6');
+    check('time and memory', row().time === '15 ms' && row().memory === '256 KB');
+    check('another contest cannot match', tracker.readRows(status, '/contest/5').length === 0);
+    const cell = status.querySelector('span');
+    cell.setAttribute('submissionVerdict', 'OK');
+    cell.textContent = 'Pretests passed';
+    check('pretests are provisional', !tracker.finals.test(row().status) && row().status === 'Pretests passed');
+    cell.textContent = 'Accepted';
+    check('final AC', tracker.readDetail(status, '/contest/4', '123')?.status === 'AC');
+    cell.removeAttribute('submissionVerdict');
+    cell.textContent = 'Wrong answer on test 7';
+    check('text verdict fallback', row().status === 'WA');
+    check('different submission is ignored', !tracker.readDetail(status, '/contest/4', '456'));
+    const detail = parse('<div class="datatable"><table><tr><td>123</td><td>user</td>' +
+        '<td><a href="/contest/4/problem/A">A</a></td><td>PyPy 3.10</td><td>Accepted</td>' +
+        '<td>31 ms</td><td>0 KB</td></tr></table></div>');
+    const final = tracker.readDetail(detail, '/contest/4', '123');
+    check('static detail page recovers a verdict', final?.status === 'AC' && final.language === 'python' &&
+        final.time === '31 ms' && final.memory === '0 KB');
+    await submit('cpp', 'normal');
+    await submit('cpp', 'relative');
+    await submit('python', 'normal');
+    // An empty action in an offline iframe must never be treated as Codeforces.
+    for (const mode of ['edit', 'cancel', 'wrong', 'locked', 'empty']) await submit('cpp', mode);
+    log.textContent += 'DONE';
+})().catch(error => log.textContent += error.stack + ' FAIL');
+</script>

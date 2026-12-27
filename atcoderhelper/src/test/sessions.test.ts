@@ -22,6 +22,17 @@ function workspace() {
 }
 
 suite('Contest problem names', () => {
+    test('Codeforces aliases share a file while Gym and group problems stay separate', () => {
+        const contest = 'https://codeforces.com/contest/1234/problem/A1';
+        const archive = 'https://codeforces.com/problemset/problem/1234/a1/?locale=en';
+        const store = new SessionStore(workspace(), fail);
+        const name = problemName(archive, 'A1. Title');
+        assert.equal(name, 'CF 1234 A1');
+        store.open(archive, 'A1. Title', name + '.cpp', original);
+        assert.equal(store.get(contest)?.filename, 'CF 1234 A1.cpp');
+        assert.equal(problemName('https://codeforces.com/gym/1234/problem/A1', ''), 'CF Gym 1234 A1');
+        assert.equal(problemName('https://codeforces.com/group/G1/contest/1234/problem/A1', ''), 'CF Group 1234 A1');
+    });
     for (const [contest, task, title, expected] of [
         ['abc534', 'abc534_a', 'A - Example', 'ABC 534 A'],
         ['arc001', 'arc001_1', 'A - Example', 'ARC 001 A'],

@@ -1,9 +1,12 @@
 // Loaded before the sidebar script by test-browser.cjs. Only local run messages need a reply.
 const runs = [];
+const links = [];
 function acquireVsCodeApi() {
     return { postMessage(message) {
         if (message.type === 'run') {
             runs.push(message);
+        } else if (message.type === 'open_url') {
+            links.push(message.url);
         }
     } };
 }
@@ -99,6 +102,25 @@ window.addEventListener('load', async () => {
         check('new case fields are blank and labeled', fields.length === 3 &&
             fields.every(field => !field.value && !field.placeholder && field.labels.length === 1 &&
                 card(3).querySelector('[data-copy-target="' + field.id + '"]')) && byId('actual3').readOnly);
+        const task = document.body.dataset.problemUrl;
+        if (task.startsWith('https://codeforces.com/')) {
+            const revision = document.body.dataset.revision;
+            const emit = message => window.dispatchEvent(new MessageEvent('message', { data: { revision, ...message } }));
+            const link = 'https://codeforces.com/contest/4/submission/456';
+            const verdict = { language: 'cpp', link, id: '456', pending: true, status: 'Pretests passed' };
+            emit({ type: 'verdict', verdict });
+            check('pretests keep Submit disabled', byId('submitBtn').disabled && byId('official').dataset.tone === 'pending' &&
+                byId('officialStatus').textContent === 'Pretests passed');
+            emit({ type: 'verdict', verdict: { ...verdict, pending: false, status: 'AC', time: '12 ms' } });
+            check('final Codeforces verdict and time', !byId('submitBtn').disabled && byId('official').dataset.tone === 'pass' &&
+                byId('officialHeading').textContent === 'Codeforces · C++' && byId('officialNote').textContent === '12 ms');
+            emit({ type: 'history', task, entries: [] });
+            byId('openProblemBtn').click();
+            byId('officialLink').click();
+            byId('contestHistory').click();
+            check('all links target the correct judge', links.length === 3 && links[0] === task && links[1] === link &&
+                links[2] === 'https://codeforces.com/contest/4/my');
+        }
         log.textContent += 'DONE';
     } catch (error) {
         log.textContent += error.message + ' FAIL';

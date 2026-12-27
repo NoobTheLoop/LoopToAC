@@ -1,6 +1,7 @@
 import type { Memento } from 'vscode';
 import * as path from 'node:path';
 import { validLimit } from './timeLimit';
+import { taskInfo } from './platform';
 import { isSolution, Language, languageOf, languages } from './language';
 
 export interface Sample {
@@ -31,6 +32,10 @@ function edited(session: ProblemSession) {
 }
 
 export function normalizeTaskUrl(rawUrl: string): string {
+    const task = taskInfo(rawUrl);
+    if (task) {
+        return task.url;
+    }
     try {
         const parsed = new URL(rawUrl);
         return parsed.origin + parsed.pathname.replace(/\/+$/, '');
@@ -42,11 +47,14 @@ export function normalizeTaskUrl(rawUrl: string): string {
 // The displayed index wins over the task slug (e.g. old numeric IDs and
 // problems shared between two contests). Keep leading zeroes in contest IDs.
 export function problemName(url: string, title: string): string {
-    const match = normalizeTaskUrl(url).match(/^https:\/\/atcoder\.jp\/contests\/([\w-]+)\/tasks\/([\w-]+)$/);
-    if (!match) {
-        throw new Error('Invalid AtCoder task URL');
+    const info = taskInfo(url);
+    if (!info) {
+        throw new Error('Invalid problem URL');
     }
-    const [, contest, task] = match;
+    if (info.platform === 'Codeforces') {
+        return info.contest + ' ' + info.index;
+    }
+    const { contest, index: task } = info;
     const words = (id: string) => id.replace(/[-_]+/g, ' ')
         .replace(/([a-z])(\d)/gi, '$1 $2')
         .replace(/(\d)([a-z])/gi, '$1 $2').trim().toUpperCase();

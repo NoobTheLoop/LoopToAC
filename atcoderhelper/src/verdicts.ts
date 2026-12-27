@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { normalizeTaskUrl } from './sessions';
+import { taskInfo } from './platform';
 import type { Language } from './language';
 
 // Keep in sync with CLICK_WINDOW_MS in web/submit_listener.js and TRACK_WINDOW_MS in
@@ -10,7 +11,8 @@ export const TRACK_WINDOW_MS = 210000;
 // Covers loading My Submissions before the form is filled, and the final report.
 const SLACK_MS = 30000;
 
-export const terminal = new Set(['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE', 'OLE', 'IE', 'CLE', 'PE', 'QLE', 'FAIL']);
+export const terminal = new Set(['AC', 'WA', 'TLE', 'MLE', 'RE', 'CE', 'OLE', 'IE', 'CLE', 'PE', 'QLE', 'FAIL',
+    'HACKED', 'SKIPPED', 'REJECTED', 'CHALLENGED', 'PARTIAL', 'ILE']);
 export interface Verdict {
     language?: Language;
     status: string;
@@ -63,18 +65,17 @@ export class VerdictTracker {
     }
 
     begin(url: string, code: string, language: Language = 'cpp') {
-        const key = normalizeTaskUrl(url);
-        const task = key.match(/^https:\/\/atcoder\.jp\/contests\/([\w-]+)\/tasks\/([\w-]+)$/);
+        const task = taskInfo(url);
         if (!task || !code.trim()) {
-            throw new Error('Open an AtCoder task and add your solution first.');
+            throw new Error('Open an AtCoder or Codeforces problem and add your solution first.');
         }
+        const key = task.url;
         if (this.latest.get(key)?.pending) {
             throw new Error('Already tracking this task.');
         }
         const token = randomUUID();
-        const base = 'https://atcoder.jp/contests/' + task[1];
-        const page = base + '/submit?taskScreenName=' + task[2] + '#companion-' + token;
-        const verdict = { language, status: 'queued', pending: true, link: base + '/submissions/me' };
+        const page = task.submit + '#companion-' + token;
+        const verdict = { language, status: 'queued', pending: true, link: task.mine };
         this.active.set(token, {
             key, page, code, verdict,
             timer: setTimeout(() => this.stop(token, 'unclaimed'), 45000)
@@ -131,12 +132,12 @@ export class VerdictTracker {
             return false;
         }
         const final = terminal.has(status);
-        if (!final && !/^(WJ|WR|Judging|\d{1,6} \/ \d{1,6})$/.test(status)) {
+        if (!final && !/^(WJ|WR|Judging|Pretests passed|Testing on test \d{1,6}|\d{1,6} \/ \d{1,6})$/.test(status)) {
             return false;
         }
         return this.publish(token, {
             language: previous.language, id, status, pending: !final,
-            link: previous.link.replace(/\/[^/]+$/, '/' + id),
+            link: taskInfo(attempt.key)!.detail + id,
             ...metrics(data)
         });
     }

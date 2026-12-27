@@ -1,8 +1,8 @@
 {
   "name": "atcoderhelper",
   "displayName": "atcoder-helper",
-  "description": "Import AtCoder tasks, run C++ and Python solutions against samples and stress tests, and track submission verdicts in VS Code.",
-  "version": "0.2.0",
+  "description": "Import AtCoder and Codeforces problems, run C++ and Python solutions against samples and stress tests, and track submission verdicts in VS Code.",
+  "version": "0.3.0",
   "engines": {
     "vscode": "^1.120.0"
   },
@@ -125,7 +125,7 @@
       {
         "command": "atcoderhelper.resetSamples",
         "category": "AtCoder Companion",
-        "title": "Reset Samples from AtCoder"
+        "title": "Reset Imported Samples"
       },
       {
         "command": "atcoderhelper.openTestcases",
@@ -185,14 +185,14 @@
           "order": 4.5,
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Define `ONLINE_JUDGE` and undefine `LOCAL` for local C++ solution builds, including stress tests. The sidebar switch changes this setting. Generators, references and AtCoder submissions are unaffected."
+          "markdownDescription": "Define `ONLINE_JUDGE` and undefine `LOCAL` for local C++ solution builds, including stress tests. The sidebar switch changes this setting. Generators, references and submissions are unaffected."
         },
         "atcoderhelper.cppStandard": {
           "order": 5,
           "type": "string",
           "enum": ["c++17", "c++20", "c++23", "gnu++17", "gnu++20", "gnu++23"],
           "default": "c++17",
-          "description": "C++ language standard for local builds. The gnu++ variants also enable GCC extensions. Does not change the AtCoder submission language."
+          "description": "C++ language standard for local builds. The gnu++ variants also enable GCC extensions. Does not change the submission language."
         },
         "atcoderhelper.optimization": {
           "order": 6,
@@ -243,7 +243,7 @@
           "default": 2000,
           "minimum": 1,
           "maximum": 600000,
-          "description": "Local execution time per test case in milliseconds when the task has no time limit imported from AtCoder and no override. Compilation time is excluded."
+          "description": "Local execution time per test case in milliseconds when the problem has no imported limit and no override. Compilation time is excluded."
         }
       }
     }
