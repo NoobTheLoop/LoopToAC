@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
-const fixtures = ['samples.html', 'submit-form.html', 'sidebar-cpp.html', 'sidebar-python.html'];
+const fixtures = ['samples.html', 'codeforces.html', 'submit-form.html', 'sidebar-cpp.html', 'sidebar-python.html', 'sidebar-codeforces.html'];
 
 function findBrowser() {
     if (process.env.CHROME_PATH) {
@@ -38,10 +38,11 @@ function run(browser, fixture) {
             // Exercise the actual rendered webview with a stand-in for the VS Code host.
             const { getHtml } = require('./out/ui/html');
             const language = fixture === 'sidebar-python.html' ? 'python' : 'cpp';
+            const url = fixture === 'sidebar-codeforces.html' ? 'https://codeforces.com/contest/4/problem/A' : undefined;
             const samples = Array.from({ length: 3 }, () => ({ input: '2', output: '4' }));
             const checks = fs.readFileSync(path.join(__dirname, 'src', 'test', 'sidebar.js'), 'utf8');
             page = path.join(profile, fixture);
-            fs.writeFileSync(page, getHtml(samples, { language }).replace('<script>',
+            fs.writeFileSync(page, getHtml(samples, { language, url }).replace('<script>',
                 () => `<pre></pre><script>${checks}</script><script>`));
         }
         const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',

@@ -15,7 +15,7 @@ On [GitHub](https://github.com/NoobTheLoop/atcoder-companion), select the branch
 
 ### 2. Install the VS Code extension
 
-If you have `atcoderhelper-0.2.0.vsix`, open **VS Code → Extensions → … → Install from VSIX…** and select the file.
+If you have `atcoderhelper-0.3.0.vsix`, open **VS Code → Extensions → … → Install from VSIX…** and select the file.
 
 If the package is missing or older, open a terminal in the extracted project folder and run these commands to install the dependencies and build it.
 
@@ -31,8 +31,8 @@ Install the generated `.vsix` file from the `atcoderhelper` folder using **Insta
 
 1. Open `brave://extensions` or `chrome://extensions` in your default browser.
 2. Enable **Developer mode** and click **Load unpacked**.
-3. Select the extracted `web` folder containing `manifest.json`. If it is already loaded, click **Reload**. Check that the browser extension shows **1.4.0** for Python submissions.
-4. Pin **AtCoder Companion** to the toolbar and sign in to [AtCoder](https://atcoder.jp/).
+3. Select the extracted `web` folder containing `manifest.json`. If it is already loaded, click **Reload**. Check that the browser extension shows **1.5.0** and allow site access for the judges you use.
+4. Pin **AtCoder Companion** to the toolbar and sign in to [AtCoder](https://atcoder.jp/) or [Codeforces](https://codeforces.com/) in your default browser.
 
 ### 4. Configure your language
 

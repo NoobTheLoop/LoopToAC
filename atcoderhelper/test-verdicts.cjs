@@ -40,7 +40,8 @@ async function run() {
             head: { appendChild(el) { injected = el; } }
         };
         let onMessage;
-        vm.runInNewContext(script('background.js'), {
+        const worker = vm.createContext({
+            importScripts: file => vm.runInContext(script(file), worker),
             URL,
             chrome: {
                 action: { onClicked: { addListener() {} } },
@@ -59,6 +60,7 @@ async function run() {
                 return { ok: tracker.report(data) };
             }
         });
+        vm.runInContext(script('background.js'), worker);
         const context = vm.createContext({
             window: { addEventListener(name, fn) { if (name === 'pagehide') pagehide.push(fn); } }, document: doc, location: new URL(page), URL, URLSearchParams, AbortSignal, Event,
             DOMParser: class { parseFromString() { return doc; } },
@@ -164,6 +166,46 @@ async function run() {
         await vm.runInContext(script('submit_listener.js'), context);
         assert.equal(tracker.get(url).id, '111');
         assert.equal(tracker.get(url).language, 'python');
+        const cf = 'https://codeforces.com/contest/4';
+        const problem = cf + '/problem/A';
+        const cfAttempt = tracker.begin(problem, 'int main() {}');
+        context.location = new URL(cfAttempt.page);
+        context.fetch = async address => {
+            assert.equal(address, cf + '/my?locale=en');
+            return { ok: true, url: address, text: async () => '' };
+        };
+        doc.querySelector = selector => selector.includes('table.status-frame-datatable');
+        doc.querySelectorAll = () => [];
+        pagehide = [];
+        dispatched.length = 0;
+        const manifest = JSON.parse(script('manifest.json'));
+        const cfScripts = manifest.content_scripts.find(item => item.matches.includes('https://codeforces.com/contest/*/submit*'));
+        for (const file of cfScripts.js) await vm.runInContext(script(file), context);
+        assert.equal(injected.dataset.url, problem);
+        assert.equal(injected.dataset.code, 'int main() {}');
+        waiting();
+        await requestClick();
+        assert.deepEqual(dispatched, ['companion-click']);
+        submit({ target: { querySelector: selector => selector.includes('submittedProblemIndex') ? { value: 'A' } : null } });
+        leave();
+        assert.equal(JSON.parse(saved).before, 0);
+        assert.ok(!saved.includes('int main'));
+        context.location = new URL(cf + '/my');
+        doc.querySelectorAll = () => [{
+            getAttribute: () => '456', cells: [{}, { textContent: 'GNU G++20' }],
+            querySelector(selector) {
+                if (selector.startsWith('a[')) return {
+                    getAttribute: () => '/contest/4/problem/A', closest: () => ({ cellIndex: 0 })
+                };
+                if (selector.startsWith('[submissionVerdict]')) return { getAttribute: () => 'OK' };
+                return null;
+            }
+        }];
+        await vm.runInContext(script('submit_listener.js'), context);
+        assert.equal(tracker.get(problem).status, 'AC');
+        assert.equal(tracker.get(problem).link, cf + '/submission/456');
+        assert.equal(saved, undefined);
+        console.log('Codeforces submit, navigation and verdict handoff passed');
         console.log('C++ and Python submission checks passed');
         console.log('Browser handoff, row selection, progress, final verdict and fresh-tab recovery passed');
     } finally {

@@ -84,7 +84,8 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
         return;
     }
     const match = /^https:\/\/atcoder\.jp(\/contests\/[\w-]+)\/tasks\/[\w-]+$/.exec(url);
-    if (!match || !Number.isSafeInteger(before) || !Number.isSafeInteger(sent) ||
+    const page = globalThis.companionCodeforces?.page(url);
+    if ((!match && !page?.task) || !Number.isSafeInteger(before) || !Number.isSafeInteger(sent) ||
         sent > Date.now() || sent + TRACK_WINDOW_MS <= Date.now() || (id && !/^\d{1,16}$/.test(id))) {
         respond(false);
         return;
@@ -93,7 +94,7 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     clearTimeout(idle);
     clearTimeout(old?.timer);
     const job = { token, url, id, status, before, sent, language: msg.language, until: sent + TRACK_WINDOW_MS,
-        contest: match[1], task: new URL(url).pathname };
+        contest: page?.contest ?? match[1], task: page?.task ?? new URL(url).pathname };
     jobs.set(token, job);
     schedule(job, 4000);
     respond(true);

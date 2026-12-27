@@ -1,12 +1,18 @@
 # AtCoder Companion
 
-Import AtCoder samples, run C++ or Python 3 solutions locally, and follow official verdicts in the VS Code sidebar.
+Import AtCoder and Codeforces samples, run C++ or Python 3 solutions locally, and follow official verdicts in the VS Code sidebar.
 
 ## Setup
 
 1. Open a solutions folder in VS Code 1.120.0 or newer. Install Python 3 for Python solutions or a GCC-compatible compiler for C++.
-2. In Brave or Chrome, open `brave://extensions` or `chrome://extensions`, enable **Developer mode**, and choose **Load unpacked**. Select the project's `web/` folder and pin AtCoder Companion. Use browser extension **1.4.0** with VS Code extension **0.2.0**. Reload the browser extension after updating it.
-3. Choose **Default Language** in AtCoder Companion settings. C++ is the default. Sign in to [AtCoder](https://atcoder.jp/) in your default browser, open a task and click the toolbar icon.
+2. In Brave or Chrome, open `brave://extensions` or `chrome://extensions`, enable **Developer mode**, and choose **Load unpacked**. Select the project's `web/` folder and pin AtCoder Companion. Use browser extension **1.5.0** with VS Code extension **0.3.0**. Reload the browser extension after updating it.
+3. Choose **Default Language** in AtCoder Companion settings. C++ is the default. Sign in to [AtCoder](https://atcoder.jp/) or [Codeforces](https://codeforces.com/) in your default browser, open a problem and click the toolbar icon.
+
+## Codeforces
+
+Open a problem in a contest, the problemset, Gym, or a group contest. The [problemset](https://codeforces.com/problemset/problem/4/A) and [contest](https://codeforces.com/contest/4/problem/A) links for Watermelon open the same `CF 4 A.cpp` or `CF 4 A.py` file. The title, sample pairs and time limit come from the problem page. Local checks compare the printed output with the samples. Interactive tasks and problems with multiple valid outputs may need an official judge.
+
+Companion looks up standard rounds in the [public contest list](https://codeforces.com/apiHelp/methods#contest.list). If the schedule is unavailable, you can still import problems and use the practice timer.
 
 ## Choosing a solution
 
@@ -26,9 +32,11 @@ For Python, Companion runs `python` on Windows and `python3` elsewhere. Use **Py
 
 ## Submissions
 
-For a Python solution, Companion keeps a compatible Python 3 selection on AtCoder. Otherwise it prefers CPython 3 and can use PyPy 3. If there is no compatible option, automatic submission stops.
+For a Python solution, Companion keeps a compatible Python 3 selection. Otherwise it prefers CPython 3 and can use PyPy 3. If there is no compatible option, automatic submission stops.
 
-**Submit sends your solution to AtCoder.** Companion fills the task, language and code and submits them for you. If AtCoder shows a verification check, complete it in the browser within 5 minutes and Companion submits right after; it never completes the check itself. Keep the tab open until VS Code shows the submission number. You can then close the tab while keeping your browser and VS Code running.
+**Submit sends your solution to the site you imported it from.** Companion fills the task, language and code and submits them for you. If the site asks for verification, complete it in the browser. Keep the tab open until VS Code shows the submission number. You can then close the tab while keeping your browser and VS Code running.
+
+For Codeforces, make sure you can open the contest's **Submit Code** and **My Submissions** pages. Companion uses your signed-in browser session. During a round, **Pretests passed** is provisional. If system testing starts after tracking ends, check the official result by clicking the submission number.
 
 Expand **Submissions** for workspace history and statistics. If a verdict stalls, click its number to refresh the result from the official page. If no number appears, check **My Submissions** before retrying.
 

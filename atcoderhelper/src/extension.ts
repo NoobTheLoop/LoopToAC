@@ -14,6 +14,7 @@ import { SubmissionHistory } from './history';
 import { createSolution, templateFile } from './solutionTemplate';
 import { isSolution, Language, languageOf, languages } from './language';
 import { problemName, ProblemSession, Sample, SessionStore } from './sessions';
+import { taskInfo } from './platform';
 
 const fs = require('fs');
 
@@ -39,13 +40,13 @@ export function activate(
     );
 
     const sessions = new SessionStore(context.workspaceState, err => {
-        console.error('Failed to save AtCoder sessions', err);
-        void vscode.window.showWarningMessage('Could not save AtCoder testcases for this workspace.');
+        console.error('Failed to save problem sessions', err);
+        void vscode.window.showWarningMessage('Could not save test cases for this workspace.');
     });
     store = sessions;
     const history = new SubmissionHistory(context.workspaceState, err => {
         console.error('Failed to save submission history', err);
-        void vscode.window.showWarningMessage('Could not save AtCoder submission history.');
+        void vscode.window.showWarningMessage('Could not save submission history.');
     });
     historyStore = history;
     testcaseSidebar.history = history;
@@ -68,7 +69,7 @@ export function activate(
         const { token, page } = tracker.begin(url, code, language);
         try {
             if (!await vscode.env.openExternal(vscode.Uri.parse(page))) {
-                throw new Error('Could not open AtCoder in the browser.');
+                throw new Error('Could not open the submission form in the browser.');
             }
         } catch (error) {
             tracker.stop(token, 'blocked');
@@ -86,7 +87,7 @@ export function activate(
         displayedTask = session.url;
         testcaseSidebar.showProblem(session.samples, {
             title: problemName(session.url, session.title),
-            subtitle: session.title.replace(/^\S+\s+-\s+/, ''),
+            subtitle: session.title.replace(/^\S+(?:\s+-|\.)\s+/, ''),
             url: session.url,
             sourcePath: displayedFile,
             submit: code => submit(session.url, code, language),
@@ -169,17 +170,17 @@ export function activate(
             const language = languageOf(displayedFile ?? '');
             const session = displayedTask ? sessions.get(displayedTask, language) : undefined;
             if (!session || !folder) {
-                void vscode.window.showInformationMessage('Open an imported AtCoder task first.');
+                void vscode.window.showInformationMessage('Open an imported problem first.');
                 return;
             }
             if (!session.imported) {
-                void vscode.window.showInformationMessage('Import this task from AtCoder again, then reset its samples.');
+                void vscode.window.showInformationMessage('Import this problem again, then reset its samples.');
                 return;
             }
             const changed = JSON.stringify(session.samples) !== JSON.stringify(session.imported);
             if (changed && await vscode.window.showWarningMessage(
                 'Replace your ' + session.samples.length + ' test case(s) with the ' + session.imported.length
-                    + ' sample(s) from AtCoder? Your edits will be lost.',
+                    + ' imported sample(s)? Your edits will be lost.',
                 { modal: true }, 'Reset Samples') !== 'Reset Samples') {
                 return;
             }
@@ -342,7 +343,7 @@ export function activate(
     app.post('/contest', async (req, res) => {
         const { url, schedule } = req.body ?? {};
         if (typeof url !== 'string' || !contestId(url) || !isSchedule(schedule)) {
-            res.status(400).json({ error: 'Invalid AtCoder contest schedule.' });
+            res.status(400).json({ error: 'Invalid contest schedule.' });
             return;
         }
         timer.follow(url, schedule, true);
@@ -365,7 +366,7 @@ export function activate(
     app.post('/verdict/detail', (req, res) => {
         const { url, id } = req.body ?? {};
         if (!/^chrome-extension:\/\/[a-p]{32}$/.test(req.get('origin') ?? '')
-            || typeof url !== 'string' || !/^https:\/\/atcoder\.jp\/contests\/[\w-]+\/tasks\/[\w-]+$/.test(url)
+            || typeof url !== 'string' || taskInfo(url)?.url !== url
             || typeof id !== 'string' || !/^\d{1,16}$/.test(id)) {
             res.sendStatus(400);
             return;
@@ -387,8 +388,9 @@ export function activate(
                 const data =
                     req.body;
 
-                if (typeof data?.url !== 'string' || !/^https:\/\/atcoder\.jp\/contests\/[\w-]+\/tasks\/[\w-]+\/?(?:[?#].*)?$/.test(data.url)) {
-                    res.status(400).json({ error: 'Expected an AtCoder task URL' });
+                const task = typeof data?.url === 'string' && taskInfo(data.url);
+                if (!task) {
+                    res.status(400).json({ error: 'Expected an AtCoder or Codeforces problem URL.' });
                     return;
                 }
                 if (!isSamples(data.samples)) {
@@ -430,9 +432,10 @@ export function activate(
 
                 const language = vscode.workspace.getConfiguration('atcoderhelper').get('defaultLanguage') === 'python'
                     ? 'python' : 'cpp';
-                timer.follow(data.url, data.schedule);
+                timer.follow(task.url, data.schedule);
                 await openSolution(folder, language, {
-                    url: data.url, title: rawTitle, samples: data.samples, timeLimitMs: data.timeLimitMs
+                    url: task.platform === 'AtCoder' ? data.url : task.url,
+                    title: rawTitle, samples: data.samples, timeLimitMs: data.timeLimitMs
                 });
                 res.json({
 

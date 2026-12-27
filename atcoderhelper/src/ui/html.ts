@@ -1,4 +1,5 @@
 import { resolveLimit } from '../timeLimit';
+import { taskInfo } from '../platform';
 import type { Language } from '../language';
 import { styles } from './styles';
 import { script } from './script';
@@ -96,6 +97,8 @@ export function getHtml(
     const hasProblem = meta?.hasProblem ?? safeSamples.length > 0;
     const title = meta?.title?.trim() || (hasProblem ? 'Testcases' : 'AtCoder Companion');
     const url = meta?.url?.trim() || '';
+    const task = taskInfo(url);
+    const site = task?.platform ?? 'AtCoder';
     const python = meta?.language === 'python';
 
     let cards = '';
@@ -104,7 +107,7 @@ export function getHtml(
     }
 
     const urlHtml = url
-        ? `<button type="button" class="problem-link" aria-label="Open problem on AtCoder" id="openProblemBtn" data-url="${escapeHtml(url)}" title="Open problem on AtCoder">
+        ? `<button type="button" class="problem-link" aria-label="Open problem on ${site}" id="openProblemBtn" data-url="${escapeHtml(url)}" title="Open problem on ${site}">
 
                 ${ICONS.external}
            </button>`
@@ -113,7 +116,7 @@ export function getHtml(
     const emptyHeading = hasProblem ? 'No cases yet' : 'Start with a problem';
     const emptyBody = hasProblem
         ? 'Add an input and the output you expect.'
-        : 'Click the companion icon on an AtCoder problem, or add a case for a local C++ or Python file.';
+        : 'Click the companion icon on an AtCoder or Codeforces problem, or add a case for a local C++ or Python file.';
 
     return `<!DOCTYPE html>
 <html lang="en">
@@ -122,7 +125,7 @@ export function getHtml(
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <style>${styles}</style>
 </head>
-<body data-revision="${meta?.revision ?? 0}" data-problem-url="${escapeHtml(url)}">
+<body data-revision="${meta?.revision ?? 0}" data-problem-url="${escapeHtml(url)}" data-site="${site}">
     <div class="app">
         <header class="topbar">
             <div class="topbar-head">
@@ -150,7 +153,7 @@ export function getHtml(
                     ${ICONS.play}
                     <span>Run All</span>
                 </button>
-                <button type="button" class="btn-submit" id="submitBtn" ${url ? '' : 'disabled title="Import an AtCoder task to submit"'}>
+                <button type="button" class="btn-submit" id="submitBtn" ${url ? `title="Submit to ${site}"` : 'disabled title="Import a problem to submit"'}>
                     ${ICONS.send}
                     <span>Submit</span>
                 </button>
@@ -174,9 +177,9 @@ export function getHtml(
                 </button>`}
             </div>
 
-            <section id="official" aria-label="AtCoder submission" hidden>
+            <section id="official" aria-label="${site} submission" hidden>
                 <div class="official-heading">
-                    <span id="officialHeading">AtCoder submission</span>
+                    <span id="officialHeading">${site} submission</span>
                     <button type="button" id="officialLink">View ${ICONS.external}</button>
                 </div>
                 <div class="official-result" role="status" aria-live="polite" aria-atomic="true">
@@ -223,7 +226,7 @@ export function getHtml(
             </section>
             <div id="historyList"></div>
             <p id="historyEmpty"></p>
-            <button id="contestHistory" type="button" hidden>My submissions on AtCoder ${ICONS.external}</button>
+            <button id="contestHistory" type="button" data-url="${escapeHtml(task?.mine ?? '')}" hidden>My submissions on ${site} ${ICONS.external}</button>
         </details>
 
         <details id="stress" hidden>

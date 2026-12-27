@@ -11,6 +11,7 @@ import { judge } from './judge';
 import { getHtml } from './ui/html';
 
 import { normalizeTaskUrl } from './sessions';
+import { taskInfo } from './platform';
 import { findFileDocument, isFileDocument } from './documents';
 import type { Verdict } from './verdicts';
 import { submissionReport, verdictGroup } from './analytics';
@@ -222,11 +223,13 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
                 if (tracking.mayHaveSubmitted()) {
                     const open = 'Open My Submissions';
                     const choice = await vscode.window.showWarningMessage(
-                        'Your solution may already have been submitted. Check My Submissions on AtCoder before you submit again.',
+                        'Your solution may already have been submitted. Check My Submissions before you submit again.',
                         { modal: true }, 'Cancel tracking', open);
                     if (choice === open) {
-                        const mine = activeUrl.replace(/\/tasks\/.*$/, '/submissions/me');
-                        await vscode.env.openExternal(vscode.Uri.parse(mine));
+                        const mine = taskInfo(activeUrl)?.mine;
+                        if (mine) {
+                            await vscode.env.openExternal(vscode.Uri.parse(mine));
+                        }
                     }
                     if (choice !== 'Cancel tracking') {
                         return;
@@ -275,7 +278,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
                     value: String(this.timeLimit),
                     prompt: override
                         ? 'Milliseconds per case. Clear to use ' + (validLimit(this._meta.importedTimeLimitMs)
-                            ? "AtCoder's limit (" + this._meta.importedTimeLimitMs + ' ms).'
+                            ? (taskInfo(activeUrl)?.platform ?? 'the judge') + "'s limit (" + this._meta.importedTimeLimitMs + ' ms).'
                             : 'the default (' + this.defaultTimeLimit + ' ms).')
                         : 'Milliseconds per case for all problems without an override. Clear to reset.',
                     validateInput: input => !input.trim() || (/^\d+$/.test(input.trim()) && validLimit(Number(input)))

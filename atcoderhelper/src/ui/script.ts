@@ -426,23 +426,26 @@ export const script = `
     }
 
     const official = document.getElementById('official');
+    const site = document.body.dataset.site;
     const link = document.getElementById('officialLink');
     const labels = {
         queued: 'Opening browser', preparing: 'Preparing submission',
-        waiting: 'Waiting for AtCoder. Complete any verification there', submitting: 'Submitting on AtCoder', confirming: 'Confirming submission', WJ: 'Waiting for judge', WR: 'Waiting for rejudge',
+        waiting: 'Waiting for ' + site + '. Complete any verification there', submitting: 'Submitting on ' + site, confirming: 'Confirming submission', WJ: 'Waiting for judge', WR: 'Waiting for rejudge',
         AC: 'Accepted', WA: 'Wrong answer', RE: 'Runtime error', CE: 'Compilation error',
         TLE: 'Time limit exceeded', MLE: 'Memory limit exceeded', OLE: 'Output limit exceeded',
         IE: 'Internal error', CLE: 'Code length exceeded', PE: 'Presentation error',
-        QLE: 'Query limit exceeded', FAIL: 'Judge failure'
+        QLE: 'Query limit exceeded', FAIL: 'Judge failure', HACKED: 'Hacked',
+        SKIPPED: 'Skipped', REJECTED: 'Rejected', CHALLENGED: 'Challenged',
+        PARTIAL: 'Partial score', ILE: 'Idleness limit exceeded'
     };
     const notices = {
         update_browser: 'Reload AtCoder Companion 1.4.0 or newer in your browser for Python submissions.',
         unclaimed: 'Check that the browser extension is updated and you are signed in.',
-        blocked: 'Check the AtCoder form and your sign-in before trying again.',
+        blocked: 'Check the ' + site + ' form and your sign-in before trying again.',
         changed: 'The task, language or code was changed before Submit, so it was not tracked. Check My Submissions.',
         unknown: 'Check My Submissions before trying again.',
-        cancelled: 'Tracking cancelled. If you clicked Submit on AtCoder, check My Submissions before submitting again.',
-        timeout: 'Tracking stopped. Check AtCoder for the latest result.'
+        cancelled: 'Tracking cancelled. Check My Submissions before submitting again.',
+        timeout: 'Tracking stopped. Check ' + site + ' for the latest result.'
     };
     let tracking = false;
     let details = '';
@@ -457,21 +460,21 @@ export const script = `
         submitBtn.disabled = tracking;
         cancelTracking.hidden = !tracking;
         official.hidden = false;
-        document.getElementById('officialHeading').textContent = 'AtCoder · ' + languageLabel(value.language);
+        document.getElementById('officialHeading').textContent = site + ' · ' + languageLabel(value.language);
         const status = value.status;
         const notice = notices[status];
         const progress = status.includes('/');
         official.dataset.tone = tracking ? 'pending' : notice ? 'notice' : status === 'AC' ? 'pass' : 'fail';
         details = value.link;
         link.firstChild.textContent = value.id ? '#' + value.id + ' ' : 'View ';
-        link.title = value.id ? 'Open submission on AtCoder' : 'Open My Submissions';
+        link.title = value.id ? 'Open submission on ' + site : 'Open My Submissions';
         document.getElementById('officialMark').textContent = tracking ? '' : notice ? '?' : status;
         document.getElementById('officialStatus').textContent = notice ? 'Result unconfirmed'
             : progress ? 'Judging' : labels[status] || status;
         document.getElementById('officialProgress').textContent = progress ? status : '';
         const note = document.getElementById('officialNote');
         const recover = value.id && (tracking || notice);
-        note.textContent = recover ? 'Open #' + value.id + ' to refresh the verdict from AtCoder.'
+        note.textContent = recover ? 'Open #' + value.id + ' to refresh the verdict from ' + site + '.'
             : notice || [value.time, value.memory].filter(Boolean).join('  /  ');
         note.hidden = !note.textContent;
     }
@@ -509,25 +512,26 @@ export const script = `
         historyEmpty.hidden = rows.length > 0;
         historyEmpty.textContent = scope.length ? 'No submissions in this period.' : submissions.length
             ? 'No submissions for this problem yet.'
-            : 'Submissions made with Companion will appear here once AtCoder assigns an ID.';
+            : 'Submissions made with Companion will appear here once the judge assigns an ID.';
         const focus = document.activeElement?.dataset.submission;
         const fragment = document.createDocumentFragment();
         for (const row of rows) {
             const button = document.getElementById('submissionRow').content.firstElementChild.cloneNode(true);
             const unknown = Boolean(notices[row.status]);
             const label = unknown ? 'Unconfirmed' : labels[row.status] || row.status;
-            button.dataset.submission = row.id;
+            button.dataset.submission = row.link;
             button.dataset.tone = row.pending ? 'pending' : unknown ? 'notice' : row.status === 'AC' ? 'pass' : 'fail';
-            button.querySelector('.submission-badge').textContent = unknown ? '?' : row.status;
+            button.querySelector('.submission-badge').textContent = unknown ? '?' : row.pending ? '…' : row.status;
             button.querySelector('.submission-name').textContent = workspaceScope ? row.name : '#' + row.id;
             const stamp = new Date(row.recordedAt);
             const time = button.querySelector('time');
             time.textContent = dateFormat.format(stamp);
             time.dateTime = stamp.toISOString();
             const meta = [workspaceScope ? '#' + row.id : '', languageLabel(row.language), row.time, row.memory].filter(Boolean);
-            if (unknown || (!row.time && !row.memory)) meta.push(label);
+            if (row.pending || unknown || (!row.time && !row.memory)) meta.push(label);
             button.querySelector('.submission-meta').textContent = meta.join('  ·  ');
-            button.title = row.name + ' · ' + languageLabel(row.language) + ' · #' + row.id + ' · ' + label + ' · ' + stamp.toLocaleString() + ' · Open on AtCoder';
+            const judge = row.task.startsWith('https://codeforces.com/') ? 'Codeforces' : 'AtCoder';
+            button.title = row.name + ' · ' + languageLabel(row.language) + ' · #' + row.id + ' · ' + label + ' · ' + stamp.toLocaleString() + ' · Open on ' + judge;
             button.setAttribute('aria-label', button.title);
             button.addEventListener('click', () => send({ type: 'open_url', url: row.link }));
             fragment.appendChild(button);
@@ -542,7 +546,7 @@ export const script = `
         if (historyPanel.open) send({ type: 'history_ready' });
     });
     contestHistory.addEventListener('click', () => {
-        if (currentTask) send({ type: 'open_url', url: currentTask.split('/tasks/')[0] + '/submissions/me' });
+        if (currentTask && contestHistory.dataset.url) send({ type: 'open_url', url: contestHistory.dataset.url });
     });
     historyTask.addEventListener('click', () => { workspaceScope = false; resetFilter(); renderHistory(); });
     historyAll.addEventListener('click', () => { workspaceScope = true; resetFilter(); renderHistory(); });
