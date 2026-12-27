@@ -41,7 +41,7 @@
             try {
                 const cf = globalThis.companionCodeforces;
                 const page = cf.page(location.href);
-                const message = page?.task ? { type: 'companionImport', ...cf.problem(document) }
+                const message = page?.task ? { type: 'companionImport', ...cf.problem(document, page.contest) }
                     : page?.route === 'problems' ? { type: 'companionContest' } : undefined;
                 if (!message) throw new Error('Open a Codeforces problem or contest first.');
                 const result = await chrome.runtime.sendMessage(message);
@@ -67,6 +67,7 @@
             const message = overview ? { type: 'companionContest', schedule } : {
                 type: 'companionImport',
                 title: getProblemTitle(),
+                group: document.querySelector('.contest-title')?.textContent.replace(/\s+/g, ' ').trim(),
                 schedule,
                 samples: globalThis.atcoderSamples.getSamples(),
                 timeLimitMs: globalThis.atcoderSamples.getTimeLimit()

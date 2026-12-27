@@ -15,6 +15,7 @@ import { createSolution, templateFile } from './solutionTemplate';
 import { isSolution, Language, languageOf, languages } from './language';
 import { problemName, ProblemSession, Sample, SessionStore } from './sessions';
 import { taskInfo } from './platform';
+import { resolveLimit } from './timeLimit';
 
 const fs = require('fs');
 
@@ -95,7 +96,7 @@ export function activate(
                 const current = sessions.get(session.url, language);
                 if (current && next !== language) {
                     await openSolution(folder, next, {
-                        url: current.url, title: current.title, samples: current.imported ?? current.samples,
+                        url: current.url, title: current.title, group: current.group, samples: current.imported ?? current.samples,
                         timeLimitMs: current.importedTimeLimitMs
                     }, current);
                 }
@@ -272,7 +273,7 @@ export function activate(
     );
 
     async function openSolution(folder: string, language: Language,
-        data: { url: string; title: string; samples: Sample[]; timeLimitMs?: unknown }, from?: ProblemSession) {
+        data: { url: string; title: string; group?: string; samples: Sample[]; timeLimitMs?: unknown }, from?: ProblemSession) {
         const previous = sessions.get(data.url, language);
         const stem = problemName(data.url, previous?.title ?? data.title);
         let filename = sessions.filenameFor(data.url, stem, language);
@@ -298,9 +299,19 @@ export function activate(
             }
         }
         const source = path.join(folder, filename);
-        createSolution(source, templateSetting(language), storage, message => templateWarning(language, message));
+        const cursor = createSolution(source, templateSetting(language), storage, message => templateWarning(language, message), {
+            url: data.url, id: stem, title: data.title, group: data.group ?? previous?.group,
+            timeLimitMs: resolveLimit(previous ? previous.timeLimitMs : from?.timeLimitMs,
+                data.timeLimitMs, previous?.importedTimeLimitMs, vscode.workspace.getConfiguration('atcoderhelper').get('timeLimitMs'))
+        });
         const doc = await vscode.workspace.openTextDocument(source);
-        await vscode.window.showTextDocument(doc, { preview: false });
+        const options: vscode.TextDocumentShowOptions = { preview: false };
+        if (cursor) {
+            // Reveal the sidebar first so the editor keeps keyboard focus at the marker.
+            await vscode.commands.executeCommand('atcoderhelper.testcasesView.focus');
+            options.selection = new vscode.Range(cursor.line, cursor.character, cursor.line, cursor.character);
+        }
+        await vscode.window.showTextDocument(doc, options);
 
         // Switching back should reopen the saved cases, without treating a switch as a fresh import.
         if (from && previous) {
@@ -308,13 +319,13 @@ export function activate(
                 throw new Error('This file is linked to multiple tasks. Reimport the problem to select it.');
             }
         } else {
-            sessions.open(data.url, data.title, filename, data.samples, data.timeLimitMs);
+            sessions.open(data.url, data.title, filename, data.samples, data.timeLimitMs, data.group);
             if (from) {
                 sessions.updateSamples(data.url, from.samples, language);
                 sessions.updateLimit(data.url, from.timeLimitMs, language);
             }
         }
-        display(sessions.get(data.url, language)!, folder, true);
+        display(sessions.get(data.url, language)!, folder, !cursor);
         await sessions.flush();
     }
 
@@ -435,6 +446,7 @@ export function activate(
                 timer.follow(task.url, data.schedule);
                 await openSolution(folder, language, {
                     url: task.platform === 'AtCoder' ? data.url : task.url,
+                    group: typeof data.group === 'string' ? data.group.trim().slice(0, 512) || undefined : undefined,
                     title: rawTitle, samples: data.samples, timeLimitMs: data.timeLimitMs
                 });
                 res.json({

@@ -11,13 +11,13 @@
 
 ### 1. Download the project
 
-On [GitHub](https://github.com/NoobTheLoop/atcoder-companion), select the branch you want to install, choose **Code → Download ZIP** and extract it. Use the same checkout for both extensions. Keep the extracted folder on your computer.
+Download `atcoderhelper-0.3.1.vsix` and `atcoder-companion-web-1.5.1.zip` from the [v0.3.1 release](https://github.com/NoobTheLoop/atcoder-companion/releases/tag/v0.3.1). Extract the ZIP and keep its `web` folder on your computer.
 
 ### 2. Install the VS Code extension
 
-If you have `atcoderhelper-0.3.0.vsix`, open **VS Code → Extensions → … → Install from VSIX…** and select the file.
+Open **VS Code → Extensions → … → Install from VSIX…** and select `atcoderhelper-0.3.1.vsix`.
 
-If the package is missing or older, open a terminal in the extracted project folder and run these commands to install the dependencies and build it.
+To build from source, download and extract the [source ZIP](https://github.com/NoobTheLoop/atcoder-companion/archive/refs/tags/v0.3.1.zip). Open a terminal in the extracted project folder and run these commands.
 
 ```sh
 cd atcoderhelper
@@ -31,7 +31,7 @@ Install the generated `.vsix` file from the `atcoderhelper` folder using **Insta
 
 1. Open `brave://extensions` or `chrome://extensions` in your default browser.
 2. Enable **Developer mode** and click **Load unpacked**.
-3. Select the extracted `web` folder containing `manifest.json`. If it is already loaded, click **Reload**. Check that the browser extension shows **1.5.0** and allow site access for the judges you use.
+3. Select the extracted `web` folder containing `manifest.json`. If you updated the folder already loaded, click **Reload**. Check that the browser extension shows **1.5.1** and allow site access for the judges you use.
 4. Pin **AtCoder Companion** to the toolbar and sign in to [AtCoder](https://atcoder.jp/) or [Codeforces](https://codeforces.com/) in your default browser.
 
 ### 4. Configure your language

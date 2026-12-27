@@ -179,7 +179,7 @@ function importBridge(reply = () => ({ ok: true, status: 200, json: async () => 
 
 test('Codeforces imports derive the canonical task and public schedule from the tab', async () => {
     const b = importBridge(() => ({ ok: true, json: async () => ({ result: [
-        { id: 4, startTimeSeconds: 20, durationSeconds: 60 }
+        { id: 4, name: 'Round 4', startTimeSeconds: 20, durationSeconds: 60 }
     ] }) }));
     const message = { type: 'companionImport', title: 'A. Demo', url, samples: [], timeLimitMs: 1500 };
     const sender = { url: 'https://codeforces.com/problemset/problem/4/A?locale=en' };
@@ -189,7 +189,7 @@ test('Codeforces imports derive the canonical task and public schedule from the 
     const schedule = { start: 20000, end: 80000 };
     assert.deepEqual(b.calls, [
         { address: 'https://codeforces.com/api/contest.list?gym=false', body: undefined },
-        { address: 'http://localhost:10043/', body: { url: root + '/problem/A', title: 'A. Demo', samples: [], timeLimitMs: 1500, schedule } },
+        { address: 'http://localhost:10043/', body: { url: root + '/problem/A', title: 'A. Demo', group: 'Round 4', samples: [], timeLimitMs: 1500, schedule } },
         { address: 'http://localhost:10043/contest', body: { url: root, schedule } }
     ]);
     for (const url of ['https://codeforces.com.example/contest/4/problem/A', root + '/my', root + '/submit', root]) {
@@ -206,11 +206,12 @@ test('Codeforces imports work without a schedule', async () => {
         if (address.startsWith('https:')) {throw new Error('API unavailable');}
         return { ok: true };
     });
-    const message = { type: 'companionImport', title: 'B1. Test', samples: [] };
+    const message = { type: 'companionImport', title: 'B1. Test', group: 'Practice contest', samples: [] };
     for (const path of ['/gym/101/problem/B1', '/group/Team123/contest/102/problem/B1', '/contest/4/problem/B1']) {
         const url = 'https://codeforces.com' + path;
         assert.deepEqual(await b.send(message, { url }), { ok: true });
         assert.equal(b.calls.at(-1).body.url, url);
+        assert.equal(b.calls.at(-1).body.group, 'Practice contest');
         assert.equal(b.calls.at(-1).body.schedule, undefined);
     }
 });
@@ -242,12 +243,12 @@ test('imports go through the worker to fixed endpoints, with the sender page as 
     const page = url + '?lang=en';
     const samples = [{ input: '1\n', output: '2\n' }];
     assert.deepEqual(await b.send({ type: 'companionImport', url: 'https://evil.example/', endpoint: 'verdict',
-        title: 'A - Demo', samples, schedule: undefined, timeLimitMs: 2500 }, { url: page }), { ok: true });
+        title: 'A - Demo', group: 'Demo contest', samples, schedule: undefined, timeLimitMs: 2500 }, { url: page }), { ok: true });
     const overview = 'https://atcoder.jp' + contest;
     const schedule = { start: 1, end: 2 };
     assert.deepEqual(await b.send({ type: 'companionContest', schedule }, { url: overview }), { ok: true });
     assert.deepEqual(b.calls, [
-        { address: 'http://localhost:10043/', body: { url: page, title: 'A - Demo', samples, timeLimitMs: 2500 } },
+        { address: 'http://localhost:10043/', body: { url: page, title: 'A - Demo', group: 'Demo contest', samples, timeLimitMs: 2500 } },
         { address: 'http://localhost:10043/contest', body: { url: overview, schedule } }
     ]);
 });

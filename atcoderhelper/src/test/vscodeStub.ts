@@ -35,6 +35,9 @@ export const vscode: any = {
     ConfigurationTarget: { Global: 1, Workspace: 2, WorkspaceFolder: 3 },
     StatusBarAlignment: { Left: 1, Right: 2 },
     ThemeColor: class { constructor(public id: string) {} },
+    Range: class {
+        constructor(public startLine: number, public startColumn: number, public endLine: number, public endColumn: number) {}
+    },
     WorkspaceEdit: class { renameFile() {} },
     Uri: {
         file: (fsPath: string) => ({ scheme: 'file', fsPath }),

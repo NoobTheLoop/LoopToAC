@@ -41,12 +41,13 @@ suite('Contest timer', () => {
         }
     });
     function click(pathname: string, script = '', dates: string[] = []) {
-        let sent: { type: string; url?: string; schedule?: unknown; samples?: unknown } | undefined;
+        let sent: { type: string; url?: string; schedule?: unknown; samples?: unknown; group?: string } | undefined;
         const web = (file: string) => readFileSync(join(__dirname, '../../../web', file), 'utf8');
         const context = createContext({
             location: { pathname, href: 'https://atcoder.jp' + pathname },
             document: {
-                getElementById: () => null, querySelector: () => null,
+                getElementById: () => null,
+                querySelector: (q: string) => q === '.contest-title' ? { textContent: '  AtCoder\nBeginner Contest 350 ' } : null,
                 querySelectorAll: (q: string) => q.startsWith('script') ? [{ textContent: script }]
                     : q === '.contest-duration time' ? dates.map(textContent => ({ textContent, getAttribute: () => null })) : []
             },
@@ -73,6 +74,7 @@ suite('Contest timer', () => {
         const path = '/contests/abc350/tasks/abc350_a';
         const sent = click(path, '', ['2024-04-20 21:00:00+0900', '2024-04-20 22:40:00+0900']);
         assert.equal(sent?.type, 'companionImport');
+        assert.equal(sent?.group, 'AtCoder Beginner Contest 350');
         assert.deepEqual(sent?.schedule, timer);
         assert.deepEqual(click(path)?.samples, []);
     });

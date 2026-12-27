@@ -11,6 +11,7 @@ export interface Sample {
 
 export interface ProblemSession {
     title: string;
+    group?: string;
     url: string;
     filename: string;
     /** The user's override. */
@@ -141,11 +142,11 @@ export class SessionStore {
         return filename;
     }
 
-    open(url: string, title: string, filename: string, samples: Sample[], importedTimeLimitMs?: unknown) {
+    open(url: string, title: string, filename: string, samples: Sample[], importedTimeLimitMs?: unknown, group?: string) {
         this.active = sessionKey(url, languageOf(filename));
         const previous = this.current;
         const session = {
-            url, title,
+            url, title, group: group ?? previous?.group,
             timeLimitMs: previous?.timeLimitMs,
             importedTimeLimitMs: validLimit(importedTimeLimitMs) ? importedTimeLimitMs : previous?.importedTimeLimitMs,
             filename: previous?.filename ?? filename,

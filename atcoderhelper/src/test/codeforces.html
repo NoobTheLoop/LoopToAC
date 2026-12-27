@@ -68,13 +68,16 @@ async function submit(language, mode) {
     const archive = cf.page('https://codeforces.com/problemset/problem/4/a?locale=en');
     check('contest and archive agree', archive.task === cf.page(url).task && archive.task === '/contest/4/problem/A');
     check('reject lookalike', !cf.page('https://codeforces.com.example/contest/4/problem/A'));
-    const statement = parse('<div class="problem-statement"><div class="header"><div class="title">B2. Demo</div>' +
+    const statement = parse('<div id="sidebar"><a href="/contest/41">Other</a>' +
+        '<a href="/contest/4?locale=en"> Codeforces Beta Round 4 (Div. 2 Only) </a></div>' +
+        '<div class="problem-statement"><div class="header"><div class="title">B2. Demo</div>' +
         '<div class="time-limit"><div>time limit per test</div>1.5 seconds</div></div>' +
         '<div class="sample-test"><div class="input"><pre><div class="test-example-line">2</div>' +
         '<div class="test-example-line">x  y</div><div>z</div></pre></div>' +
         '<div class="output"><pre>1<br>2<br></pre></div>' +
         '<div class="input"><pre>3\n4<button>Copy</button></pre></div><div class="output"><pre>&lt;ok&gt;</pre></div></div></div>');
-    const result = cf.problem(statement);
+    const result = cf.problem(statement, archive.contest);
+    check('contest name comes from the matching sidebar link', result.group === 'Codeforces Beta Round 4 (Div. 2 Only)');
     check('title and fractional limit', result.title === 'B2. Demo' && result.timeLimitMs === 1500);
     check('line wrappers keep spaces', result.samples[0].input === '2\nx  y\nz');
     check('old sample line breaks', result.samples[0].output === '1\n2\n');

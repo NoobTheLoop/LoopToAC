@@ -26,7 +26,7 @@ globalThis.companionCodeforces = (() => {
         return value.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
     }
 
-    function problem(doc) {
+    function problem(doc, contest) {
         const root = doc.querySelector('.problem-statement');
         const title = text(root?.querySelector('.header .title'));
         if (!title) throw new Error('Open a Codeforces problem and wait for the statement to load.');
@@ -43,7 +43,11 @@ globalThis.companionCodeforces = (() => {
         }
         const limit = text(root.querySelector('.time-limit')).match(/(\d+(?:[.,]\d+)?)\s*(milliseconds?|ms|мс|seconds?|s|сек|с)/i);
         const ms = limit && Math.round(Number(limit[1].replace(',', '.')) * (/^(m|м)/i.test(limit[2]) ? 1 : 1000));
-        return { title, samples, timeLimitMs: ms >= 1 && ms <= 600000 ? ms : undefined };
+        const group = text([...doc.querySelectorAll('#sidebar a[href]')].find(link => {
+            const href = link.getAttribute('href').split(/[?#]/, 1)[0].replace(/\/$/, '');
+            return href === contest || href === origin + contest;
+        }));
+        return { title, group: group || undefined, samples, timeLimitMs: ms >= 1 && ms <= 600000 ? ms : undefined };
     }
 
     const verdicts = new Map(Object.entries({

@@ -4,6 +4,14 @@ All notable changes to the "atcoderhelper" extension will be documented in this 
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [0.3.1] - 2026-12-27
+
+### Added
+
+- New C++ and Python solutions can fill in the problem title, contest, ID, judge, URL, time limit, language, local time and date from a UTF-8 template. Existing files and templates stay unchanged.
+- Put `$CURSOR_PLACEHOLDER` where you want to start typing. Companion removes the marker and positions the cursor there.
+- Browser extension 1.5.1 imports contest names from AtCoder and Codeforces for `$group$`. When the name is unavailable, Companion uses the short contest ID.
+
 ## [0.1.1] - 2026-12-19
 
 ### Added

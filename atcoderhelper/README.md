@@ -5,7 +5,7 @@ Import AtCoder and Codeforces samples, run C++ or Python 3 solutions locally, an
 ## Setup
 
 1. Open a solutions folder in VS Code 1.120.0 or newer. Install Python 3 for Python solutions or a GCC-compatible compiler for C++.
-2. In Brave or Chrome, open `brave://extensions` or `chrome://extensions`, enable **Developer mode**, and choose **Load unpacked**. Select the project's `web/` folder and pin AtCoder Companion. Use browser extension **1.5.0** with VS Code extension **0.3.0**. Reload the browser extension after updating it.
+2. In Brave or Chrome, open `brave://extensions` or `chrome://extensions`, enable **Developer mode**, and choose **Load unpacked**. Select the project's `web/` folder and pin AtCoder Companion. Use browser extension **1.5.1** with VS Code extension **0.3.1**. Reload the browser extension after updating it.
 3. Choose **Default Language** in AtCoder Companion settings. C++ is the default. Sign in to [AtCoder](https://atcoder.jp/) or [Codeforces](https://codeforces.com/) in your default browser, open a problem and click the toolbar icon.
 
 ## Codeforces
@@ -19,6 +19,26 @@ Companion looks up standard rounds in the [public contest list](https://codeforc
 Use the language selector under **Run All** on an imported task to open its `.cpp` or `.py` file. The first switch copies your cases and time limit. Each language keeps its own edits from then on. Existing source files are preserved. The selector affects this task only. **Default Language** controls future imports.
 
 For Python, Companion runs `python` on Windows and `python3` elsewhere. Use **Python settings** to set **Python Path** to an interpreter executable or **Python Template Path** to a starter file. You can also choose **Testcases → … → Edit Python Template**. Local runs include interpreter startup in the time limit.
+
+## Template placeholders
+
+Use **Testcases → … → Edit C++ Template** or **Edit Python Template** to add optional placeholders to a UTF-8 template. Companion fills them in when it creates a new solution, including the first time you switch languages. Reimporting preserves existing files. The template itself stays unchanged.
+
+| Placeholder | Example |
+| --- | --- |
+| `$name$` | A. Watermelon |
+| `$group$` | Codeforces Beta Round 4 (Div. 2 Only) |
+| `$platform$` | Codeforces |
+| `$id$` | CF 4 A |
+| `$url$` | https://codeforces.com/contest/4/problem/A |
+| `$timeLimit$` | 1000 ms |
+| `$language$` | C++ or Python 3 |
+| `$time$` | 17:35:42 in local time |
+| `$date$` | 27-12-2026 in local time |
+
+Use problem and contest names in comments. If the full contest name is unavailable, `$group$` uses the short contest ID, such as `ABC 488` or `CF 4`.
+
+Place `$CURSOR_PLACEHOLDER` where you want to start typing, including any indentation before it. Companion removes the marker and places the cursor there. If there are several markers, the first one sets the cursor position.
 
 ## Daily use
 

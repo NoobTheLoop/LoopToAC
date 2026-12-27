@@ -210,6 +210,39 @@ suite('Extension activation and local server', function () {
         }
     });
 
+    test('only new solutions expand templates and focus the marker, including on a language switch', async () => {
+        settings.cppTemplatePath = 'start.cpp';
+        settings.pythonTemplatePath = 'start.py';
+        const file = (name: string) => path.join(app.dir, name);
+        const template = '// $platform$ $name$ $group$ $language$ $timeLimit$\r\n    $CURSOR_PLACEHOLDER\r\n';
+        fs.writeFileSync(file('start.cpp'), template);
+        fs.writeFileSync(file('start.py'), '# $id$ $group$ $language$ $timeLimit$ $url$\n\t$CURSOR_PLACEHOLDER');
+        const actions: unknown[] = [];
+        vscode.commands.executeCommand = async (id: string) => actions.push(id);
+        vscode.window.showTextDocument = async (_doc: unknown, options: any) => actions.push(options.selection);
+        const view = fakeView();
+        testcaseSidebar.resolveWebviewView(view.view);
+        const body = { url: task + '?lang=en', title: 'A - Demo', samples: [], timeLimitMs: 1500 };
+        const group = 'AtCoder Beginner Contest 350';
+        const focus = 'atcoderhelper.testcasesView.focus';
+        assert.equal((await send('POST', '/', { body: { ...body, group } })).status, 200);
+        assert.equal(fs.readFileSync(file('ABC 350 A.cpp'), 'utf8'),
+            '// AtCoder A - Demo AtCoder Beginner Contest 350 C++ 1500 ms\r\n    \r\n');
+        assert.equal(fs.readFileSync(file('start.cpp'), 'utf8'), template);
+        assert.deepEqual(actions.splice(0), [focus, new vscode.Range(1, 4, 1, 4)]);
+
+        fs.writeFileSync(file('ABC 350 A.cpp'), '// saved edits');
+        assert.equal((await send('POST', '/', { body })).status, 200);
+        assert.equal(fs.readFileSync(file('ABC 350 A.cpp'), 'utf8'), '// saved edits');
+        assert.deepEqual(actions.splice(0), [undefined, focus]);
+
+        await view.send({ type: 'switch_language', language: 'python', problemUrl: body.url,
+            revision: view.view.webview.html.match(/data-revision="(\d+)"/)[1] });
+        assert.equal(fs.readFileSync(file('ABC 350 A.py'), 'utf8'),
+            '# ABC 350 A AtCoder Beginner Contest 350 Python 3 1500 ms ' + task + '\n\t');
+        assert.deepEqual(actions, [focus, new vscode.Range(1, 1, 1, 1)]);
+    });
+
     test('imports Python, switches languages, runs the linked file and protects old browsers', async () => {
         settings.defaultLanguage = 'python';
         vscode.workspace.openTextDocument = async (file: string) =>

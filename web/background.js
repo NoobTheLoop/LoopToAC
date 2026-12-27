@@ -52,27 +52,27 @@ async function sendToVSCode(base, endpoint, body) {
     }
 }
 
-// Use public schedules only. Failure must never prevent a problem import.
-let scheduleCache;
-async function scheduleFor(page) {
+// Reuse the public contest list for both schedules and missing round names.
+let contestCache;
+async function contestFor(page) {
     if (!page.contest.startsWith('/contest/')) return;
-    if (!scheduleCache || Date.now() >= scheduleCache.until) {
+    if (!contestCache || Date.now() >= contestCache.until) {
         const promise = fetch(cf.origin + '/api/contest.list?gym=false', {
             credentials: 'omit', signal: AbortSignal.timeout(3500)
         }).then(r => r.ok ? r.json() : null).then(data => {
-            const times = new Map();
+            const contests = new Map();
             for (const contest of data?.result ?? []) {
                 const start = contest.startTimeSeconds * 1000;
                 const end = start + contest.durationSeconds * 1000;
                 if (Number.isSafeInteger(start) && Number.isSafeInteger(end) && start > 0 && end > start) {
-                    times.set(String(contest.id), { start, end });
+                    contests.set(String(contest.id), { name: contest.name, schedule: { start, end } });
                 }
             }
-            return times;
+            return contests;
         }).catch(() => new Map());
-        scheduleCache = { promise, until: Date.now() + 60000 };
+        contestCache = { promise, until: Date.now() + 60000 };
     }
-    return (await scheduleCache.promise).get(page.number);
+    return (await contestCache.promise).get(page.number);
 }
 
 chrome.action.onClicked.addListener(async (tab) => {
@@ -100,14 +100,17 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
             const importing = message.type === 'companionImport';
             if (importing ? !cfPage.task : cfPage.route !== 'problems') return;
             const { title, samples, timeLimitMs } = message;
-            scheduleFor(cfPage).then(schedule => {
-                if (importing) return sendToVSCode(base, '', { url: cf.origin + cfPage.task, title, samples, timeLimitMs, schedule });
+            contestFor(cfPage).then(contest => {
+                const schedule = contest?.schedule;
+                if (importing) return sendToVSCode(base, '', {
+                    url: cf.origin + cfPage.task, title, group: message.group || contest?.name, samples, timeLimitMs, schedule
+                });
                 if (schedule) return sendToVSCode(base, 'contest', { url: cf.origin + cfPage.contest, schedule });
                 return { ok: false, error: 'No public schedule available. Use the practice countdown in VS Code.' };
             }).then(respond);
         } else if (message.type === 'companionImport' && /^\/contests\/[\w-]+\/tasks\/[\w-]+\/?$/.test(page)) {
-            const { title, samples, schedule, timeLimitMs } = message;
-            sendToVSCode(base, '', { url: sender.url, title, samples, schedule, timeLimitMs }).then(respond);
+            const { title, group, samples, schedule, timeLimitMs } = message;
+            sendToVSCode(base, '', { url: sender.url, title, group, samples, schedule, timeLimitMs }).then(respond);
         } else if (message.type === 'companionContest' && /^\/contests\/[\w-]+(?:\/tasks)?\/?$/.test(page)) {
             sendToVSCode(base, 'contest', { url: sender.url, schedule: message.schedule }).then(respond);
         } else {
