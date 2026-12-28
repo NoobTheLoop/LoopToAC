@@ -7,6 +7,7 @@ import { TestcaseSidebarProvider } from '../panel';
 import { StressPanel } from '../stressPanel';
 import { findFileDocument } from '../documents';
 import { compilerSettings } from '../compiler';
+import { configuration } from '../settings';
 
 const url = 'https://atcoder.jp/contests/abc001/tasks/abc001_a';
 
@@ -29,6 +30,32 @@ async function submitWith(documents: any[], sourcePath: string) {
     await view.send({ type: 'submit', revision: String((provider as any).revision), problemUrl: url });
     return { submitted, posted: view.posted };
 }
+
+suite('LoopToAC preferences', () => {
+    setup(resetVscode);
+    teardown(resetVscode);
+
+    test('respects explicit LoopToAC values and keeps legacy machine settings out of workspaces', async () => {
+        const old = new Map<string, unknown>([
+            ['onlineJudge', { workspaceValue: true }],
+            ['pythonPath', { workspaceValue: 'workspace-python', globalValue: 'user-python' }],
+            ['compilerPath', { workspaceValue: 'workspace-compiler' }],
+            ['timeLimitMs', { workspaceValue: 3500 }]
+        ]);
+        const current = vscode.workspace.getConfiguration();
+        vscode.workspace.getConfiguration = (section: string) => section === 'looptoac'
+            ? { ...current, inspect: (key: string) => ({ globalValue: settings[key] }) }
+            : { inspect: (key: string) => old.get(key) };
+
+        const config = configuration();
+        assert.equal(config.get('timeLimitMs', 2000), 3500);
+        assert.equal(config.get('pythonPath'), 'user-python');
+        assert.equal(config.get('compilerPath', 'g++'), 'g++');
+        assert.equal(config.get('onlineJudge', false), true);
+        await config.update('onlineJudge', false);
+        assert.equal(config.get('onlineJudge', true), false);
+    });
+});
 
 suite('Online Judge switch', () => {
     setup(resetVscode);
@@ -201,7 +228,7 @@ suite('Linked source documents', () => {
         const dir = os.tmpdir();
         const [solution, generator, reference] = ['sol.cpp', 'gen.cpp', 'ref.cpp'].map(name => path.join(dir, name));
         const state = memento();
-        await state.update('atcoderhelper.stress.v1:' + solution, { generator, reference });
+        await state.update('looptoac.stress.v1:' + solution, { generator, reference });
         const controller = new AbortController();
         const docs = [generator, reference, solution].flatMap(file => [
             fakeDocument('git', file, 'old'), fakeDocument('file', file, 'new', true)

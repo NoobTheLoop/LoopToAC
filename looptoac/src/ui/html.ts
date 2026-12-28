@@ -95,7 +95,7 @@ export function getHtml(
 ): string {
     const safeSamples = Array.isArray(samples) ? samples : [];
     const hasProblem = meta?.hasProblem ?? safeSamples.length > 0;
-    const title = meta?.title?.trim() || (hasProblem ? 'Testcases' : 'AtCoder Companion');
+    const title = meta?.title?.trim() || (hasProblem ? 'Testcases' : 'LoopToAC');
     const url = meta?.url?.trim() || '';
     const task = taskInfo(url);
     const site = task?.platform ?? 'AtCoder';
@@ -116,7 +116,7 @@ export function getHtml(
     const emptyHeading = hasProblem ? 'No cases yet' : 'Start with a problem';
     const emptyBody = hasProblem
         ? 'Add an input and the output you expect.'
-        : 'Click the companion icon on an AtCoder or Codeforces problem, or add a case for a local C++ or Python file.';
+        : 'Click the LoopToAC icon on an AtCoder or Codeforces problem, or add a case for a local C++ or Python file.';
 
     return `<!DOCTYPE html>
 <html lang="en">

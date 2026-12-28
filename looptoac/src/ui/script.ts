@@ -439,7 +439,7 @@ export const script = `
         PARTIAL: 'Partial score', ILE: 'Idleness limit exceeded'
     };
     const notices = {
-        update_browser: 'Reload AtCoder Companion 1.4.0 or newer in your browser for Python submissions.',
+        update_browser: 'Update the LoopToAC browser extension to submit Python solutions.',
         unclaimed: 'Check that the browser extension is updated and you are signed in.',
         blocked: 'Check the ' + site + ' form and your sign-in before trying again.',
         changed: 'The task, language or code was changed before Submit, so it was not tracked. Check My Submissions.',
@@ -512,7 +512,7 @@ export const script = `
         historyEmpty.hidden = rows.length > 0;
         historyEmpty.textContent = scope.length ? 'No submissions in this period.' : submissions.length
             ? 'No submissions for this problem yet.'
-            : 'Submissions made with Companion will appear here once the judge assigns an ID.';
+            : 'Submissions made with LoopToAC will appear here once the judge assigns an ID.';
         const focus = document.activeElement?.dataset.submission;
         const fragment = document.createDocumentFragment();
         for (const row of rows) {

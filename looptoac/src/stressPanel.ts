@@ -10,7 +10,7 @@ export class StressPanel {
     private key: string;
 
     constructor(private state: vscode.Memento, private solution: string) {
-        this.key = 'atcoderhelper.stress.v1:' + solution;
+        this.key = 'looptoac.stress.v1:' + solution;
         this.files = state.get<Partial<StressFiles>>(this.key) ?? {};
     }
 

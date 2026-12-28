@@ -1,6 +1,6 @@
 // Jobs exist only in this document's memory. Never receive solution text.
 const jobs = new Map();
-const tracker = globalThis.atcoderVerdicts;
+const tracker = globalThis.loopToACVerdicts;
 // How long judging is followed after the click. Keep in sync with src/verdicts.ts.
 const TRACK_WINDOW_MS = 210000;
 const requests = new Map();
@@ -39,7 +39,7 @@ async function publish(job, status, row = {}) {
         signal: AbortSignal.timeout(6000)
     });
     if (response.status === 409) return false;
-    if (!response.ok) throw new Error('Companion unavailable');
+    if (!response.ok) throw new Error('LoopToAC unavailable');
     return true;
 }
 

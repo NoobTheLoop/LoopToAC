@@ -1,16 +1,20 @@
 # Change Log
 
-All notable changes to the "atcoderhelper" extension will be documented in this file.
+All notable changes to the LoopToAC extension will be documented in this file.
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
+
+## Unreleased
+
+- Renamed the VS Code and browser extensions to **LoopToAC — Your CP Companion**. The VS Code package and settings now use `looptoac`.
 
 ## [0.3.1] - 2026-12-27
 
 ### Added
 
 - New C++ and Python solutions can fill in the problem title, contest, ID, judge, URL, time limit, language, local time and date from a UTF-8 template. Existing files and templates stay unchanged.
-- Put `$CURSOR_PLACEHOLDER` where you want to start typing. Companion removes the marker and positions the cursor there.
-- Browser extension 1.5.1 imports contest names from AtCoder and Codeforces for `$group$`. When the name is unavailable, Companion uses the short contest ID.
+- Put `$CURSOR_PLACEHOLDER` where you want to start typing. LoopToAC removes the marker and positions the cursor there.
+- Browser extension 1.5.1 imports contest names from AtCoder and Codeforces for `$group$`. When the name is unavailable, LoopToAC uses the short contest ID.
 
 ## [0.1.1] - 2026-12-19
 
@@ -24,7 +28,7 @@ Use with browser extension 1.3.0. Update both together: this version rejects imp
 
 ### Changed
 
-- **Submit waits for verification instead of getting stuck.** Forms without a check are submitted at once. If AtCoder shows a check, Companion waits up to 5 minutes for you to complete it, then submits; it never completes the check itself. **Cancel tracking** before that point stops the submission. A form whose task, language or code was changed is not submitted, and a hand-sent edited submission is not tracked.
+- **Submit waits for verification instead of getting stuck.** Forms without a check are submitted at once. If AtCoder shows a check, LoopToAC waits up to 5 minutes for you to complete it, then submits; it never completes the check itself. **Cancel tracking** before that point stops the submission. A form whose task, language or code was changed is not submitted, and a hand-sent edited submission is not tracked.
 - The Custom build preset now defaults to `-O2`.
 - Imported tasks use AtCoder's time limit. Your override still wins, and clearing it returns to the imported limit.
 - Reimporting a task refreshes samples you have not edited. Edited cases are kept, including a deliberately empty list.
@@ -32,7 +36,7 @@ Use with browser extension 1.3.0. Update both together: this version rejects imp
 
 ### Added
 
-- **Cancel tracking** in the sidebar while a submission is pending. If it may already have been sent, Companion asks you to check My Submissions first.
+- **Cancel tracking** in the sidebar while a submission is pending. If it may already have been sent, LoopToAC asks you to check My Submissions first.
 - **Reset Samples from AtCoder** in the Testcases menu.
 - `gnu++17`, `gnu++20` and `gnu++23` standards.
 - A status bar item shows whether this window receives imports. A window waiting for the port takes over when the other one closes.

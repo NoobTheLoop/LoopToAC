@@ -1,13 +1,13 @@
 (async function () {
     // Time for AtCoder's verification to finish before giving up. Keep in sync with src/verdicts.ts.
     const CLICK_WINDOW_MS = 300000;
-    const tracker = globalThis.atcoderVerdicts;
+    const tracker = globalThis.loopToACVerdicts;
     const token = location.hash.match(/^#companion-([\da-f-]{36})$/)?.[1];
     if (!token || !location.pathname.endsWith('/submit')) {
         await tracker.follow();
         return;
     }
-    // A submission before Companion has filled the form is not ours.
+    // A submission before LoopToAC has filled the form is not ours.
     let interrupted = false;
     const interrupt = () => { interrupted = true; };
     document.addEventListener('submit', interrupt, true);

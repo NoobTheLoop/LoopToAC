@@ -16,7 +16,7 @@ export interface CompilerSettings {
     diagnostics?: (file: string, text: string) => void;
 }
 
-export function compilerSettings(config: WorkspaceConfiguration): CompilerSettings {
+export function compilerSettings(config: Pick<WorkspaceConfiguration, 'get'>): CompilerSettings {
     return {
         compilerPath: config.get<string>('compilerPath'),
         cppStandard: config.get<string>('cppStandard'),
@@ -34,7 +34,7 @@ export function compilerArgs(settings: CompilerSettings = {}) {
     if (!['c++17', 'c++20', 'c++23', 'gnu++17', 'gnu++20', 'gnu++23'].includes(cppStandard) ||
         !['O0', 'O1', 'O2', 'O3', 'Og', 'Os'].includes(optimization) ||
         !Object.hasOwn(presets, buildPreset)) {
-        throw new Error('Check the C++ standard, optimization and build preset in AtCoder Companion settings.');
+        throw new Error('Check the C++ standard, optimization and build preset in LoopToAC settings.');
     }
     if (!Array.isArray(compilerFlags)) {
         throw new Error('Compiler Flags must be a list with one argument per item.');

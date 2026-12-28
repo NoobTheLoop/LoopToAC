@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { clockReading, contestId, isSchedule, Practice, practiceTimer, Schedule, togglePause } from './contestClock';
 
-const key = 'atcoderhelper.contestClock.v1';
+const key = 'looptoac.contestClock.v1';
 interface Snapshot {
     contests: [string, Schedule][];
     selected?: string;
@@ -35,7 +35,7 @@ export class ContestTimer implements vscode.Disposable {
         this.practice = isSchedule(saved?.practice) ? saved.practice : undefined;
         this.hidden = saved?.hidden ?? false;
         this.bar.name = 'Contest timer';
-        this.bar.command = 'atcoderhelper.contestTimer';
+        this.bar.command = 'looptoac.contestTimer';
         this.refresh();
     }
 

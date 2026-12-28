@@ -20,7 +20,7 @@ async function run() {
     const tracker = new VerdictTracker((_, value) => events.push(value.status));
     try {
         const { token, page } = tracker.begin(url, 'example source');
-        let saved, submit, injected, waiting, mismatch, requestClick;
+        let saved, previousAttempt, submit, injected, waiting, mismatch, requestClick;
         const dispatched = [];
         let pagehide = [];
         const leave = () => pagehide.forEach(fn => fn({ persisted: false }));
@@ -66,8 +66,12 @@ async function run() {
             DOMParser: class { parseFromString() { return doc; } },
             fetch: async () => ({ ok: true, url: 'https://atcoder.jp' + contest + '/submissions/me', text: async () => '' }),
             sessionStorage: {
-                getItem: () => saved, setItem: (_, value) => { saved = value; },
-                removeItem: () => { saved = undefined; }
+                getItem: key => key === 'looptoac:attempt' ? saved : previousAttempt,
+                setItem: (key, value) => { assert.equal(key, 'looptoac:attempt'); saved = value; },
+                removeItem: key => {
+                    if (key === 'looptoac:attempt') saved = undefined;
+                    else previousAttempt = undefined;
+                }
             },
             clearTimeout,
             setTimeout: (fn, delay) => { if (delay === 1500) fn(); },
@@ -88,6 +92,9 @@ async function run() {
         submit({ target: { querySelector: () => ({ value: 'demo_a' }) } });
         leave(); // the click navigates away; that must not cancel tracking
         assert.ok(saved && !saved.includes('example source'));
+        // Simulate reloading the extension after submitting through the previous version.
+        previousAttempt = saved;
+        saved = undefined;
         context.location = new URL('https://atcoder.jp' + contest + '/submissions/me');
         const states = ['WJ', '2 / 8 WA', 'WA'];
         doc.querySelectorAll = () => {
@@ -103,7 +110,8 @@ async function run() {
         assert.equal(tracker.get(url).time, '15 ms');
         assert.equal(tracker.get(url).memory, '4516 KiB');
         assert.equal(saved, undefined);
-        assert.throws(() => context.atcoderVerdicts.select([
+        assert.equal(previousAttempt, undefined);
+        assert.throws(() => context.loopToACVerdicts.select([
             { id: '1', language: 'cpp', task }, { id: '2', language: 'cpp', task }
         ], { task, before: 0 }), /Ambiguous/);
         const next = tracker.begin(url, 'next solution');
@@ -116,7 +124,7 @@ async function run() {
         };
         const status = { textContent: '1 / 15 WA', closest: () => table };
         doc.querySelector = selector => selector === '#judge-status' ? status : null;
-        assert.equal(context.atcoderVerdicts.readDetail(doc, contest, '104'), undefined);
+        assert.equal(context.loopToACVerdicts.readDetail(doc, contest, '104'), undefined);
         status.textContent = 'AC';
         await vm.runInContext(script('submit_listener.js'), context);
         assert.equal(tracker.get(url).status, 'AC');

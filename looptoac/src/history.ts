@@ -10,7 +10,7 @@ export interface Submission extends Verdict {
     recordedAt: number;
 }
 
-const storageKey = 'atcoderhelper.submissions.v1';
+const storageKey = 'looptoac.submissions.v1';
 const maxEntries = 200;
 
 function makeEntry(task: string, name: string, recordedAt: number, verdict: Verdict): Submission | undefined {

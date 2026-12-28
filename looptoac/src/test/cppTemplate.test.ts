@@ -44,7 +44,7 @@ suite('C++ template imports', () => {
     const create = (name: string, setting = '') => createSolution(file(name), setting, storage, assert.fail);
 
     setup(() => {
-        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atcoder-template-'));
+        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'looptoac-template-'));
         storage = file('storage');
     });
     teardown(() => fs.rmSync(dir, { recursive: true }));

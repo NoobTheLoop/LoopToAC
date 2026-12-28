@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 
 import { resolveLimit, validLimit } from './timeLimit';
+import { configuration } from './settings';
 import { CompilerSettings, compilerSettings } from './compiler';
 import { StressPanel } from './stressPanel';
 import { isSolution, Language, languageOf } from './language';
@@ -74,7 +75,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
         if (batchId !== undefined && this.batch?.id === batchId && this.batch.revision === this.revision) {
             return this.batch.options;
         }
-        const config = vscode.workspace.getConfiguration('atcoderhelper');
+        const config = configuration();
         const options = {
             compiler: { ...compilerSettings(config), diagnostics: this.compilerDiagnostics },
             pythonPath: config.get<string>('pythonPath'),
@@ -83,7 +84,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
         this.batch = batchId === undefined ? undefined : { id: batchId, revision: this.revision, options };
         return options;
     }
-    public static readonly viewType = 'atcoderhelper.testcasesView';
+    public static readonly viewType = 'looptoac.testcasesView';
 
     private activeRun?: { controller: AbortController; id: number; revision: number };
 
@@ -102,7 +103,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
     private _hasProblem = false;
 
     private get onlineJudge() {
-        return vscode.workspace.getConfiguration('atcoderhelper').get<boolean>('onlineJudge', false);
+        return configuration().get<boolean>('onlineJudge', false);
     }
 
     public refreshOnlineJudge() {
@@ -112,7 +113,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
     }
 
     private get defaultTimeLimit() {
-        return resolveLimit(undefined, vscode.workspace.getConfiguration('atcoderhelper').get('timeLimitMs'));
+        return resolveLimit(undefined, configuration().get('timeLimitMs'));
     }
 
     /** The user's override, then the limit imported from AtCoder, then the configured default. */
@@ -189,7 +190,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
                 return;
             }
             if (message.type === 'timer_menu') {
-                await vscode.commands.executeCommand('atcoderhelper.contestTimer');
+                await vscode.commands.executeCommand('looptoac.contestTimer');
                 return;
             }
             if (message.type === 'history_ready') {
@@ -240,7 +241,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
             }
 
             if (message.type === 'python_settings') {
-                await vscode.commands.executeCommand('workbench.action.openSettings', 'atcoderhelper.python');
+                await vscode.commands.executeCommand('workbench.action.openSettings', 'looptoac.python');
                 return;
             }
             if (message.type === 'switch_language') {
@@ -258,7 +259,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
 
             if (message.type === 'set_online_judge' && typeof message.enabled === 'boolean') {
                 try {
-                    const config = vscode.workspace.getConfiguration('atcoderhelper');
+                    const config = configuration();
                     const target = config.inspect('onlineJudge')?.workspaceValue !== undefined
                         ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
                     await config.update('onlineJudge', message.enabled, target);
@@ -292,7 +293,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
                     this._meta.timeLimitMs = limit;
                     override(limit);
                 } else {
-                    const config = vscode.workspace.getConfiguration('atcoderhelper');
+                    const config = configuration();
                     const target = config.inspect('timeLimitMs')?.workspaceValue !== undefined
                         ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
                     await config.update('timeLimitMs', limit, target);
@@ -338,7 +339,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
                 const signal = controller.signal;
                 this.stopExecution();
                 this.activeRun = { controller, id: message.runId, revision };
-                void vscode.commands.executeCommand('setContext', 'atcoderhelper.running', true);
+                void vscode.commands.executeCommand('setContext', 'looptoac.running', true);
                 const cancelled = (result?: { output?: string; durationMs?: number }) =>
                     reply({ type: 'cancelled', index: message.index, actual: result?.output, durationMs: result?.durationMs });
                 try {
@@ -437,7 +438,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
                     reply({
                         type: 'result',
                         ok,
-                        autoCollapse: vscode.workspace.getConfiguration('atcoderhelper').get<boolean>('autoCollapsePassedTestCases', true),
+                        autoCollapse: configuration().get<boolean>('autoCollapsePassedTestCases', true),
                         actual: result.output,
                         cached: result.cached, durationMs: result.durationMs,
                         index: message.index
@@ -459,7 +460,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
                 } finally {
                     if (this.activeRun?.controller === controller) {
                         this.activeRun = undefined;
-                        void vscode.commands.executeCommand('setContext', 'atcoderhelper.running', false);
+                        void vscode.commands.executeCommand('setContext', 'looptoac.running', false);
                     }
                 }
             }
@@ -501,7 +502,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
         this._hasProblem = true;
         this.render();
         if (focus) {
-            void vscode.commands.executeCommand('atcoderhelper.testcasesView.focus');
+            void vscode.commands.executeCommand('looptoac.testcasesView.focus');
         }
     }
 
@@ -509,7 +510,7 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
         if (!this._view) {
             return;
         }
-        const title = this._meta.title?.trim() || (this._hasProblem ? 'Testcases' : 'AtCoder Companion');
+        const title = this._meta.title?.trim() || (this._hasProblem ? 'Testcases' : 'LoopToAC');
         const url = this._meta.url?.trim() || '';
         this._view.webview.html = getHtml(this._samples, {
             title,

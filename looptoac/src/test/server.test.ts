@@ -69,7 +69,7 @@ function start() {
         subscriptions: [] as { dispose(): unknown }[],
         workspaceState: memento(), globalState: memento(),
         globalStorageUri: { fsPath: path.join(dir, 'storage') },
-        extension: { id: 'test.atcoderhelper' }
+        extension: { id: 'test.looptoac' }
     };
     vscode.workspace.workspaceFolders = [{ uri: { scheme: 'file', fsPath: dir } }];
     activate(context);
@@ -110,7 +110,7 @@ suite('Extension activation and local server', function () {
         for (const { command } of manifest.contributes.commands) {
             assert.ok(commands.has(command), command + ' is registered');
         }
-        assert.ok(views.has(manifest.contributes.views['atcoderhelper-sidebar'][0].id));
+        assert.ok(views.has(manifest.contributes.views['looptoac-sidebar'][0].id));
         await waitFor(() => statusItems.some(i => /listening/i.test(String(i.tooltip))), 'the status bar shows the server');
     });
 
@@ -124,7 +124,7 @@ suite('Extension activation and local server', function () {
         vscode.env.openExternal = async (uri: any) => { opened.push(uri.toString()); return true; };
 
         const view = fakeView();
-        views.get('atcoderhelper.testcasesView').resolveWebviewView(view.view);
+        views.get('looptoac.testcasesView').resolveWebviewView(view.view);
         const revision = view.view.webview.html.match(/data-revision="(\d+)"/)?.[1];
         assert.ok(revision, 'the sidebar renders a revision');
         await view.send({ type: 'submit', revision, problemUrl: task });
@@ -224,7 +224,7 @@ suite('Extension activation and local server', function () {
         testcaseSidebar.resolveWebviewView(view.view);
         const body = { url: task + '?lang=en', title: 'A - Demo', samples: [], timeLimitMs: 1500 };
         const group = 'AtCoder Beginner Contest 350';
-        const focus = 'atcoderhelper.testcasesView.focus';
+        const focus = 'looptoac.testcasesView.focus';
         assert.equal((await send('POST', '/', { body: { ...body, group } })).status, 200);
         assert.equal(fs.readFileSync(file('ABC 350 A.cpp'), 'utf8'),
             '// AtCoder A - Demo AtCoder Beginner Contest 350 C++ 1500 ms\r\n    \r\n');
@@ -325,7 +325,7 @@ suite('Extension activation and local server', function () {
         const shown = () => (testcaseSidebar as any)._samples;
         const importTask = (samples: object[]) => send('POST', '/', { body: { url: task, title: 'A - Demo', samples } });
         const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../../package.json'), 'utf8'));
-        assert.ok(manifest.contributes.commands.some((c: any) => c.command === 'atcoderhelper.resetSamples'));
+        assert.ok(manifest.contributes.commands.some((c: any) => c.command === 'looptoac.resetSamples'));
 
         await importTask([sample('1', '2')]);
         await importTask([sample('1', '3')]);
@@ -339,9 +339,9 @@ suite('Extension activation and local server', function () {
             assert.equal(options.modal, true);
             return prompts.length === 1 ? undefined : choice;
         };
-        await commands.get('atcoderhelper.resetSamples')!();
+        await commands.get('looptoac.resetSamples')!();
         assert.deepEqual(shown(), [sample('9', '9')], 'dismissing the prompt keeps the edits');
-        await commands.get('atcoderhelper.resetSamples')!();
+        await commands.get('looptoac.resetSamples')!();
         assert.deepEqual(shown(), [sample('1', '4')]);
         assert.equal(prompts.length, 2);
     });

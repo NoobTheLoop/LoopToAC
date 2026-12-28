@@ -16,6 +16,7 @@ import { isSolution, Language, languageOf, languages } from './language';
 import { problemName, ProblemSession, Sample, SessionStore } from './sessions';
 import { taskInfo } from './platform';
 import { resolveLimit } from './timeLimit';
+import { configuration, settingChanged } from './settings';
 
 const fs = require('fs');
 
@@ -30,13 +31,13 @@ export function activate(
 ) {
 
     console.log(
-        'AtCoder Helper Active'
+        'LoopToAC active'
     );
 
     const timer = new ContestTimer(context.workspaceState, value => testcaseSidebar.updateTimer(value));
     clock = timer;
     context.subscriptions.push(timer,
-        vscode.commands.registerCommand('atcoderhelper.contestTimer', () => timer.menu()),
+        vscode.commands.registerCommand('looptoac.contestTimer', () => timer.menu()),
         vscode.window.onDidChangeWindowState(event => { if (event.focused) { timer.refresh(); } })
     );
 
@@ -52,7 +53,7 @@ export function activate(
     historyStore = history;
     testcaseSidebar.history = history;
     testcaseSidebar.stressState = context.workspaceState;
-    const diagnostics = vscode.window.createOutputChannel('AtCoder C++');
+    const diagnostics = vscode.window.createOutputChannel('LoopToAC C++');
     context.subscriptions.push(diagnostics);
     testcaseSidebar.compilerDiagnostics = (file, text) => {
         diagnostics.appendLine('Build warnings for ' + file);
@@ -148,10 +149,10 @@ export function activate(
 
     context.subscriptions.push(
         vscode.workspace.onDidChangeConfiguration(event => {
-            if (event.affectsConfiguration('atcoderhelper.timeLimitMs')) {
+            if (settingChanged(event, 'timeLimitMs')) {
                 testcaseSidebar.refreshLimit();
             }
-            if (event.affectsConfiguration('atcoderhelper.onlineJudge')) {
+            if (settingChanged(event, 'onlineJudge')) {
                 testcaseSidebar.refreshOnlineJudge();
             }
         }),
@@ -165,8 +166,8 @@ export function activate(
                 }
             }
         ),
-        vscode.commands.registerCommand('atcoderhelper.stopExecution', () => testcaseSidebar.stopExecution()),
-        vscode.commands.registerCommand('atcoderhelper.resetSamples', async () => {
+        vscode.commands.registerCommand('looptoac.stopExecution', () => testcaseSidebar.stopExecution()),
+        vscode.commands.registerCommand('looptoac.resetSamples', async () => {
             const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
             const language = languageOf(displayedFile ?? '');
             const session = displayedTask ? sessions.get(displayedTask, language) : undefined;
@@ -190,14 +191,14 @@ export function activate(
                 display(reset, folder, false);
             }
         }),
-        vscode.commands.registerCommand('atcoderhelper.openTestcases', () => {
-            vscode.commands.executeCommand('atcoderhelper.testcasesView.focus');
+        vscode.commands.registerCommand('looptoac.openTestcases', () => {
+            vscode.commands.executeCommand('looptoac.testcasesView.focus');
         })
     );
 
     const storage = context.globalStorageUri.fsPath;
     const templateSetting = (language: Language) =>
-        vscode.workspace.getConfiguration('atcoderhelper').get<string>(language + 'TemplatePath', '');
+        configuration().get<string>(language + 'TemplatePath', '');
     const chooseTemplate = async (language: Language) => {
         const selected = await vscode.window.showOpenDialog({
             title: 'Choose ' + languages[language].label + ' Template',
@@ -209,7 +210,7 @@ export function activate(
             }
         });
         if (selected?.length) {
-            await vscode.workspace.getConfiguration('atcoderhelper').update(
+            await configuration().update(
                 language + 'TemplatePath', selected[0].fsPath, vscode.ConfigurationTarget.Global
             );
             void vscode.window.showInformationMessage('New ' + languages[language].label + ' solutions will use ' + selected[0].fsPath);
@@ -231,8 +232,8 @@ export function activate(
         }
     };
     context.subscriptions.push(
-        vscode.commands.registerCommand('atcoderhelper.selectBuildPreset', async () => {
-            const config = vscode.workspace.getConfiguration('atcoderhelper');
+        vscode.commands.registerCommand('looptoac.selectBuildPreset', async () => {
+            const config = configuration();
             const current = config.get('buildPreset', 'Custom');
             const chosen = await vscode.window.showQuickPick(
                 Object.entries(presets).map(([label, description]) => ({
@@ -244,32 +245,32 @@ export function activate(
                 const target = config.inspect('buildPreset')?.workspaceValue !== undefined
                     ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
                 await config.update('buildPreset', chosen.label, target);
-                void vscode.window.showInformationMessage('AtCoder build preset: ' + chosen.label);
+                void vscode.window.showInformationMessage('LoopToAC build preset: ' + chosen.label);
             }
         }),
-        vscode.commands.registerCommand('atcoderhelper.chooseCompiler', async () => {
+        vscode.commands.registerCommand('looptoac.chooseCompiler', async () => {
             const files = await vscode.window.showOpenDialog({
                 title: 'Choose a GCC-compatible C++ compiler',
                 openLabel: 'Use Compiler', canSelectMany: false,
                 filters: process.platform === 'win32' ? { Executable: ['exe'] } : undefined
             });
             if (files?.length) {
-                await vscode.workspace.getConfiguration('atcoderhelper').update(
+                await configuration().update(
                     'compilerPath', files[0].fsPath, vscode.ConfigurationTarget.Global
                 );
             }
         }),
-        vscode.commands.registerCommand('atcoderhelper.clearBuildCache', () => {
+        vscode.commands.registerCommand('looptoac.clearBuildCache', () => {
             clearBuildCache();
             void vscode.window.showInformationMessage('Build cache cleared. The next run will recompile.');
         }),
-        vscode.commands.registerCommand('atcoderhelper.openSettings', () =>
+        vscode.commands.registerCommand('looptoac.openSettings', () =>
             vscode.commands.executeCommand('workbench.action.openSettings', '@ext:' + context.extension.id)
         ),
-        vscode.commands.registerCommand('atcoderhelper.chooseCppTemplate', () => chooseTemplate('cpp')),
-        vscode.commands.registerCommand('atcoderhelper.editCppTemplate', () => editTemplate('cpp')),
-        vscode.commands.registerCommand('atcoderhelper.choosePythonTemplate', () => chooseTemplate('python')),
-        vscode.commands.registerCommand('atcoderhelper.editPythonTemplate', () => editTemplate('python'))
+        vscode.commands.registerCommand('looptoac.chooseCppTemplate', () => chooseTemplate('cpp')),
+        vscode.commands.registerCommand('looptoac.editCppTemplate', () => editTemplate('cpp')),
+        vscode.commands.registerCommand('looptoac.choosePythonTemplate', () => chooseTemplate('python')),
+        vscode.commands.registerCommand('looptoac.editPythonTemplate', () => editTemplate('python'))
     );
 
     async function openSolution(folder: string, language: Language,
@@ -302,13 +303,13 @@ export function activate(
         const cursor = createSolution(source, templateSetting(language), storage, message => templateWarning(language, message), {
             url: data.url, id: stem, title: data.title, group: data.group ?? previous?.group,
             timeLimitMs: resolveLimit(previous ? previous.timeLimitMs : from?.timeLimitMs,
-                data.timeLimitMs, previous?.importedTimeLimitMs, vscode.workspace.getConfiguration('atcoderhelper').get('timeLimitMs'))
+                data.timeLimitMs, previous?.importedTimeLimitMs, configuration().get('timeLimitMs'))
         });
         const doc = await vscode.workspace.openTextDocument(source);
         const options: vscode.TextDocumentShowOptions = { preview: false };
         if (cursor) {
             // Reveal the sidebar first so the editor keeps keyboard focus at the marker.
-            await vscode.commands.executeCommand('atcoderhelper.testcasesView.focus');
+            await vscode.commands.executeCommand('looptoac.testcasesView.focus');
             options.selection = new vscode.Range(cursor.line, cursor.character, cursor.line, cursor.character);
         }
         await vscode.window.showTextDocument(doc, options);
@@ -346,7 +347,7 @@ export function activate(
         (req,res)=>{
 
             res.send(
-                'AtCoder Helper Running'
+                'LoopToAC running'
             );
         }
     );
@@ -360,7 +361,7 @@ export function activate(
         timer.follow(url, schedule, true);
         await timer.flush();
         res.json({ success: true });
-        void vscode.commands.executeCommand('atcoderhelper.testcasesView.focus');
+        void vscode.commands.executeCommand('looptoac.testcasesView.focus');
     });
 
     app.post('/claim', (req, res) => {
@@ -441,7 +442,7 @@ export function activate(
                         ? data.title.trim()
                         : 'problem';
 
-                const language = vscode.workspace.getConfiguration('atcoderhelper').get('defaultLanguage') === 'python'
+                const language = configuration().get('defaultLanguage') === 'python'
                     ? 'python' : 'cpp';
                 timer.follow(task.url, data.schedule);
                 await openSolution(folder, language, {
@@ -475,9 +476,9 @@ export function activate(
     const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 80);
     const address = 'localhost:' + serverConfig.port;
     const showState = (state: ServerState) => {
-        status.text = state === 'listening' ? '$(plug) AtCoder' : '$(debug-disconnect) AtCoder';
+        status.text = state === 'listening' ? '$(plug) LoopToAC' : '$(debug-disconnect) LoopToAC';
         status.tooltip = state === 'listening'
-            ? 'AtCoder Companion is listening on ' + address + ' for the browser extension.'
+            ? 'LoopToAC is listening on ' + address + ' for the browser extension.'
             : 'Another VS Code window is using ' + address + ', so imports go there. '
                 + 'This window takes over when that one closes.';
         status.show();

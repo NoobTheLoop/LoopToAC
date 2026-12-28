@@ -217,7 +217,7 @@ suite('Workspace sessions', () => {
     test('sessions saved by earlier versions keep loading', async () => {
         for (const [samples, expected] of [[custom, custom], [[], original]]) {
             const state = workspace();
-            await state.update('atcoderhelper.sessions.v1', {
+            await state.update('looptoac.sessions.v1', {
                 active: url, problems: [{ url, title: 'A', filename: 'A.cpp', samples }]
             });
             const store = new SessionStore(state, fail);

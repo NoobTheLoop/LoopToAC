@@ -1,6 +1,7 @@
 // Shared by the submit page and My Submissions in the same browser tab.
-globalThis.atcoderVerdicts = (() => {
-    const storageKey = 'atcoder-companion:attempt';
+globalThis.loopToACVerdicts = (() => {
+    const storageKey = 'looptoac:attempt';
+    const previousKey = 'atcoder-companion:attempt';
     // How long judging is followed after the click. Keep in sync with src/verdicts.ts.
     const TRACK_WINDOW_MS = 210000;
     const finals = /^(AC|WA|TLE|MLE|RE|CE|OLE|IE|CLE|PE|QLE|FAIL|HACKED|SKIPPED|REJECTED|CHALLENGED|PARTIAL|ILE)$/;
@@ -122,7 +123,15 @@ globalThis.atcoderVerdicts = (() => {
         const detail = page?.id ? [null, page.contest, page.id]
             : location.pathname.match(/^(\/contests\/[\w-]+)\/submissions\/(\d{1,16})\/?$/);
         if (detail) void followDetail(detail);
-        const raw = sessionStorage.getItem(storageKey);
+        // A submission started before the browser extension was reloaded can still be in flight.
+        let raw = sessionStorage.getItem(storageKey);
+        if (!raw) {
+            raw = sessionStorage.getItem(previousKey);
+            if (raw) {
+                sessionStorage.setItem(storageKey, raw);
+                sessionStorage.removeItem(previousKey);
+            }
+        }
         if (!raw) return;
         let job;
         try { job = JSON.parse(raw); } catch { return; }

@@ -1,5 +1,5 @@
 // Reads sample cases from an AtCoder task page. Loaded before content.js, and by
-// atcoderhelper/src/test/samples.html for offline checks.
+// looptoac/src/test/samples.html for offline checks.
 globalThis.atcoderSamples = (() => {
     // =========================
     // PICK ACTIVE STATEMENT ROOT

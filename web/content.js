@@ -47,7 +47,7 @@
                 const result = await chrome.runtime.sendMessage(message);
                 if (!result?.ok) throw new Error(result?.error || 'Reload the browser extension.');
             } catch (error) {
-                alert('AtCoder Companion: ' + error.message);
+                alert('LoopToAC: ' + error.message);
             }
             return;
         }
@@ -74,10 +74,10 @@
             };
             const result = await chrome.runtime.sendMessage(message);
             if (!result?.ok) {
-                alert('AtCoder Companion: ' + (result?.error || 'Reload the browser extension and try again.'));
+                alert('LoopToAC: ' + (result?.error || 'Reload the browser extension and try again.'));
             }
         } catch (err) {
-            alert('AtCoder Companion could not send this page to VS Code. Reload the browser extension and try again.');
+            alert('LoopToAC could not send this page to VS Code. Reload the browser extension and try again.');
             console.log('FAILED TO SEND PROBLEM', err);
         }
     }

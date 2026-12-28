@@ -65,7 +65,7 @@ export function problemName(url: string, title: string): string {
     return (words(contest) || 'ATCODER') + ' ' + (index.toLowerCase() === 'ex' ? 'Ex' : index.toUpperCase());
 }
 
-const storageKey = 'atcoderhelper.sessions.v1';
+const storageKey = 'looptoac.sessions.v1';
 
 // Keep the original C++ keys so existing snapshots and their active tab still load.
 function sessionKey(url: string, language: Language) {

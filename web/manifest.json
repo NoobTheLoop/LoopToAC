@@ -1,6 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "AtCoder Companion",
+  "name": "LoopToAC — Your CP Companion",
+  "short_name": "LoopToAC",
   "version": "1.5.1",
   "description": "Import AtCoder and Codeforces problems into VS Code, submit solutions and follow verdicts.",
   "permissions": [
@@ -51,7 +52,7 @@
     "128": "image/round-add-button.png"
   },
   "action": {
-    "default_title": "Import from AtCoder or Codeforces"
+    "default_title": "LoopToAC — Import from AtCoder or Codeforces"
   },
   "web_accessible_resources": [
     {

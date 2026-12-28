@@ -1,4 +1,4 @@
-# What's new in AtCoder Companion 0.1.0
+# LoopToAC — Release notes for 0.1.0
 
 This release covers the VS Code extension **0.1.0** and the browser extension **1.3.0**. It changes how submitting works, closes the local server to everything except the browser extension, and fixes runs that could hang. It also makes imports refresh correctly.
 
@@ -8,7 +8,7 @@ This release covers the VS Code extension **0.1.0** and the browser extension **
 
 | | Before (0.0.21 / 1.2.6) | Now (0.1.0 / 1.3.0) |
 | --- | --- | --- |
-| Clicking Submit on AtCoder | Done automatically once a verification token appeared; stuck on forms without one | Still automatic. Forms without a check are sent at once; if AtCoder shows a check, Companion waits for you to complete it (up to 5 minutes), then sends |
+| Clicking Submit on AtCoder | Done automatically once a verification token appeared; stuck on forms without one | Still automatic. Forms without a check are sent at once; if AtCoder shows a check, LoopToAC waits for you to complete it (up to 5 minutes), then sends |
 | Who can call `localhost:10043` | Any website (CORS open to all origins) | Only the browser extension; everything else gets 403 |
 | Stopping a run whose program left a child process | Could hang forever | Finishes about 1 s after the stop |
 | Closing the AtCoder tab without submitting | Submit locked for up to 5 minutes | Submit is freed at once |
@@ -37,12 +37,12 @@ Most of the gains are in reliability and safety rather than raw speed. Where spe
 
 ### Submitting
 
-- **Submit sends your solution for you.** Companion selects the task and a C++ language, fills in your code and clicks **Submit** on AtCoder. You don't need to click anything in the browser.
-- **Verification is waited for, never skipped.** If AtCoder shows a verification check, the sidebar says so and Companion waits until you complete it (up to 5 minutes), then submits. Companion never completes or bypasses the check itself. Forms without a check are submitted at once; the old version got stuck on them.
-- **Cancel tracking stops a pending submit.** Just before clicking, Companion asks VS Code whether the attempt is still wanted, so pressing **Cancel tracking** while it waits means nothing is sent.
-- **Edits are detected.** If the task, language or code changes on the page before it is sent, Companion doesn't submit it. A submission you send by hand after editing is not tracked as Companion's, and the sidebar asks you to check My Submissions instead.
-- **New: Cancel tracking.** While a submission is pending, a **Cancel tracking** button frees Submit. If a submission may already have been sent, Companion asks you to check My Submissions first. Late updates for a cancelled attempt are ignored.
-- **The right file is submitted.** With the git diff view open, Companion could save and submit the old committed text instead of your file. It now uses only real files on disk. Path case is ignored only on Windows.
+- **Submit sends your solution for you.** LoopToAC selects the task and a C++ language, fills in your code and clicks **Submit** on AtCoder. You don't need to click anything in the browser.
+- **Verification is waited for, never skipped.** If AtCoder shows a verification check, the sidebar says so and LoopToAC waits until you complete it (up to 5 minutes), then submits. LoopToAC never completes or bypasses the check itself. Forms without a check are submitted at once; the old version got stuck on them.
+- **Cancel tracking stops a pending submit.** Just before clicking, LoopToAC asks VS Code whether the attempt is still wanted, so pressing **Cancel tracking** while it waits means nothing is sent.
+- **Edits are detected.** If the task, language or code changes on the page before it is sent, LoopToAC doesn't submit it. A submission you send by hand after editing is not tracked as LoopToAC's, and the sidebar asks you to check My Submissions instead.
+- **New: Cancel tracking.** While a submission is pending, a **Cancel tracking** button frees Submit. If a submission may already have been sent, LoopToAC asks you to check My Submissions first. Late updates for a cancelled attempt are ignored.
+- **The right file is submitted.** With the git diff view open, LoopToAC could save and submit the old committed text instead of your file. It now uses only real files on disk. Path case is ignored only on Windows.
 
 ### Local server and security
 
@@ -75,19 +75,19 @@ Most of the gains are in reliability and safety rather than raw speed. Where spe
 
 - **More tests.** Mocha tests went from 54 to 88. They cover submit safety, the server's origin checks, imports, port takeover, sample refresh, time limits and runs that hang.
 - **Browser fixtures run headless.** `npm run test:browser` checks the submit form and sample parsing in Chrome or Edge.
-- **One command for every check.** Run `npm run check` from `atcoderhelper/`.
+- **One command for every check.** Run `npm run check` from `looptoac/`.
 - **Continuous integration.** A GitHub Actions workflow runs `npm run check` on Ubuntu and Windows.
 
 ## Upgrading
 
 1. Install VS Code extension 0.1.0.
 2. Reload the browser extension from the `web/` folder (version 1.3.0), then refresh any open AtCoder pages.
-3. Expect the same one-click flow: **Submit** in VS Code sends the solution. If AtCoder shows a verification check, complete it in the browser and Companion submits right after.
+3. Expect the same one-click flow: **Submit** in VS Code sends the solution. If AtCoder shows a verification check, complete it in the browser and LoopToAC submits right after.
 4. If you relied on `-O0` for local debugging, choose the **Debug** build preset, or set **Optimization** back to `O0`.
 
 ## Known limitations
 
-- On Windows, a child process left running by your program keeps running until it exits by itself. Companion stops waiting for it.
+- On Windows, a child process left running by your program keeps running until it exits by itself. LoopToAC stops waiting for it.
 - With older compilers such as MinGW GCC 6.3, the build cache does not reuse builds. These compilers cannot write dependency information to standard output.
 
-The full list of changes is in [CHANGELOG.md](atcoderhelper/CHANGELOG.md).
+The full list of changes is in [CHANGELOG.md](looptoac/CHANGELOG.md).

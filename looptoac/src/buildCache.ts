@@ -125,7 +125,7 @@ async function findCompiler(configured: string, flags: string[]) {
             return { file, id };
         }
     }
-    throw new Error('Compiler not found: ' + command + '. Check Compiler Path in AtCoder Companion settings.');
+    throw new Error('Compiler not found: ' + command + '. Check Compiler Path in LoopToAC settings.');
 }
 
 // Windows refuses to replace an executable while it is open, for example while antivirus
@@ -158,7 +158,7 @@ async function prepare(cpp: string, exe: string, settings: CompilerSettings, sig
     const before = await fingerprint([cpp], signal);
     const started = Date.now();
     // A compiler that exits successfully without linking must never run an old binary.
-    const temporary = path.join(path.dirname(exe), '.atcoder-' + randomUUID() + '.exe');
+    const temporary = path.join(path.dirname(exe), '.looptoac-' + randomUUID() + '.exe');
     let stdout: string;
     try {
         stdout = await compile(compiler.file, cpp, temporary, flags, settings, signal);

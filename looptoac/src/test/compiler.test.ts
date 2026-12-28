@@ -37,18 +37,18 @@ suite('Compiler configuration', function () {
     test('defaults to O2 and offers GNU standards, matching the settings', async () => {
         const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../../package.json'), 'utf8'));
         const props = manifest.contributes.configuration.properties;
-        assert.equal(props['atcoderhelper.onlineJudge'].default, false);
-        assert.equal(props['atcoderhelper.optimization'].default, 'O2');
-        assert.match(props['atcoderhelper.optimization'].description, /default/i);
-        assert.deepEqual(props['atcoderhelper.cppStandard'].enum,
+        assert.equal(props['looptoac.onlineJudge'].default, false);
+        assert.equal(props['looptoac.optimization'].default, 'O2');
+        assert.match(props['looptoac.optimization'].description, /default/i);
+        assert.deepEqual(props['looptoac.cppStandard'].enum,
             ['c++17', 'c++20', 'c++23', 'gnu++17', 'gnu++20', 'gnu++23']);
-        for (const cppStandard of props['atcoderhelper.cppStandard'].enum) {
+        for (const cppStandard of props['looptoac.cppStandard'].enum) {
             assert.equal(compilerArgs({ cppStandard })[0], '-std=' + cppStandard);
         }
-        for (const optimization of props['atcoderhelper.optimization'].enum) {
+        for (const optimization of props['looptoac.optimization'].enum) {
             assert.equal(compilerArgs({ optimization })[1], '-' + optimization);
         }
-        assert.equal(compilerArgs({ optimization: props['atcoderhelper.optimization'].default })[1], compilerArgs()[1]);
+        assert.equal(compilerArgs({ optimization: props['looptoac.optimization'].default })[1], compilerArgs()[1]);
         assert.match((await run({ cppStandard: 'gnu++17' })).output, /^20\d{4} 1$/);
     });
 
@@ -115,7 +115,7 @@ suite('Compiler configuration', function () {
         assert.equal((await run({ compilerFlags: ['-fno-such-flag-123'] })).type, 'compile');
         assert.equal((await run({ compilerFlags: ['-dumpversion'] })).type, 'compile');
         assert.equal((await run()).cached, false);
-        assert.ok(!fs.readdirSync(dir).some(file => file.startsWith('.atcoder-')));
+        assert.ok(!fs.readdirSync(dir).some(file => file.startsWith('.looptoac-')));
     });
 
     test('passes flags to every stress program', async () => {

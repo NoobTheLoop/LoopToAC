@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: atcoderhelper
+        working-directory: looptoac
     steps:
       - uses: actions/checkout@v4
 
@@ -30,7 +30,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: atcoderhelper/package-lock.json
+          cache-dependency-path: looptoac/package-lock.json
 
       # Both runner images ship g++ (MinGW-w64 on Windows) and Chrome.
       - name: Show toolchain
