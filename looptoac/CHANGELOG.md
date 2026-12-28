@@ -1,12 +1,10 @@
-# Change Log
+# LoopToAC changelog
 
-All notable changes to the LoopToAC extension will be documented in this file.
-
-Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
-
-## Unreleased
+## 0.3.2
 
 - Renamed the VS Code and browser extensions to **LoopToAC — Your CP Companion**. The VS Code package and settings now use `looptoac`.
+- Prepared the Marketplace package under `noobtheloop.looptoac` with installation instructions, a new icon and sidebar screenshots.
+- Existing preferences are read from the old settings when a LoopToAC value is unset. Disable previous VSIX installations to free port 10043. VS Code keeps saved cases and submission history under the extension ID that created them.
 
 ## [0.3.1] - 2026-12-27
 

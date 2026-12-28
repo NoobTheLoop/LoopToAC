@@ -1,18 +1,45 @@
 {
   "name": "looptoac",
+  "publisher": "noobtheloop",
   "displayName": "LoopToAC — Your CP Companion",
+  "description": "Import AtCoder and Codeforces problems, test C++ and Python solutions locally, and track live verdicts in VS Code.",
+  "version": "0.3.2",
+  "license": "SEE LICENSE IN LICENSE",
+  "icon": "media/looptoac.png",
+  "galleryBanner": {
+    "color": "#15142e",
+    "theme": "dark"
+  },
+  "homepage": "https://github.com/NoobTheLoop/LoopToAC#readme",
+  "bugs": {
+    "url": "https://github.com/NoobTheLoop/LoopToAC/issues"
+  },
+  "vsce": {
+    "baseContentUrl": "https://github.com/NoobTheLoop/LoopToAC/blob/main/looptoac",
+    "baseImagesUrl": "https://raw.githubusercontent.com/NoobTheLoop/LoopToAC/main/looptoac"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/NoobTheLoop/LoopToAC.git",
     "directory": "looptoac"
   },
-  "description": "Import AtCoder and Codeforces problems, run C++ and Python solutions against samples and stress tests, and track submission verdicts in VS Code.",
-  "version": "0.3.1",
   "engines": {
     "vscode": "^1.120.0"
   },
   "categories": [
-    "Other"
+    "Testing",
+    "Education"
+  ],
+  "keywords": [
+    "competitive programming",
+    "AtCoder",
+    "Codeforces",
+    "C++",
+    "Python",
+    "online judge",
+    "test cases",
+    "stress testing",
+    "programming contests"
   ],
   "activationEvents": [
     "onStartupFinished"

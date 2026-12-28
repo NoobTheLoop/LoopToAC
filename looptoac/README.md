@@ -1,63 +1,85 @@
 # LoopToAC — Your CP Companion
 
-Import AtCoder and Codeforces samples, run C++ or Python 3 solutions locally, and follow official verdicts in the VS Code sidebar.
+Bring an **AtCoder** or **Codeforces** problem into VS Code, run its samples in **C++ or Python 3**, and follow the official verdict from the same sidebar.
 
-## Setup
+**[Download the browser companion from GitHub](https://github.com/NoobTheLoop/LoopToAC/archive/refs/heads/main.zip)** · [Setup guide](#get-started) · [Report an issue](https://github.com/NoobTheLoop/LoopToAC/issues)
 
-1. Open a solutions folder in VS Code 1.120.0 or newer. Install Python 3 for Python solutions or a GCC-compatible compiler for C++.
-2. In Brave or Chrome, open `brave://extensions` or `chrome://extensions`, enable **Developer mode**, and choose **Load unpacked**. Select the project's `web/` folder and pin LoopToAC. Use browser extension **1.5.1** with VS Code extension **0.3.1**. Reload the browser extension after updating it.
-3. Choose **Default Language** in LoopToAC settings. C++ is the default. Sign in to [AtCoder](https://atcoder.jp/) or [Codeforces](https://codeforces.com/) in your default browser, open a problem and click the toolbar icon.
+The browser companion handles imports and submissions. For local testing alone, open a `.cpp` or `.py` file and choose **New case** in LoopToAC.
 
-## Codeforces
+![Two LoopToAC sidebar views. Four C++ cases pass on the left. On the right, a Python solution prints YES instead of NO for input 2, with the debug trace shown separately.](media/screenshots/sidebar.png)
 
-Open a problem in a contest, the problemset, Gym, or a group contest. The [problemset](https://codeforces.com/problemset/problem/4/A) and [contest](https://codeforces.com/contest/4/problem/A) links for Watermelon open the same `CF 4 A.cpp` or `CF 4 A.py` file. The title, sample pairs and time limit come from the problem page. Local checks compare the printed output with the samples. Interactive tasks and problems with multiple valid outputs may need an official judge.
+*Passing cases collapse. A failed case stays open with the input, expected answer, actual output and debug log.*
 
-LoopToAC looks up standard rounds in the [public contest list](https://codeforces.com/apiHelp/methods#contest.list). If the schedule is unavailable, you can still import problems and use the practice timer.
+## Get started
 
-## Choosing a solution
+1. **Open a solutions folder** in desktop VS Code 1.120 or later. Install a GCC-compatible C++ compiler such as `g++`, Python 3, or both.
+2. **Load the browser companion.** Extract the [project ZIP](https://github.com/NoobTheLoop/LoopToAC/archive/refs/heads/main.zip) and keep its `web` folder in a permanent location. In Brave or Chrome, open `brave://extensions` or `chrome://extensions`, enable **Developer mode**, then choose **Load unpacked**. Select the `web` folder containing `manifest.json`. Pin LoopToAC to the toolbar.
+3. **Try [Codeforces 4A · Watermelon](https://codeforces.com/problemset/problem/4/A).** Click the LoopToAC toolbar icon on the problem page. VS Code opens `CF 4 A.cpp` with the sample and time limit in the sidebar. Prefer Python? Select **Python 3** below **Run All** to open `CF 4 A.py`.
+4. **Write your solution and select Run All.** Add a case with input `2` and expected output `NO`. It catches solutions that check only whether the weight is even.
 
-Use the language selector under **Run All** on an imported task to open its `.cpp` or `.py` file. The first switch copies your cases and time limit. Each language keeps its own edits from then on. Existing source files are preserved. The selector affects this task only. **Default Language** controls future imports.
+Use browser companion **1.5.1** with this version. If you update the same folder, click **Reload** on the browser extension card and refresh open problem tabs.
 
-For Python, LoopToAC runs `python` on Windows and `python3` elsewhere. Use **Python settings** to set **Python Path** to an interpreter executable or **Python Template Path** to a starter file. You can also choose **Testcases → … → Edit Python Template**. Local runs include interpreter startup in the time limit.
+## Test and debug
 
-## Template placeholders
+| What you want to do | How to do it |
+| --- | --- |
+| Run a single case | Click the play button on its card. Stop a local run with `Ctrl+Alt+.`. |
+| Check a mismatch | Open the case to compare output. Print diagnostics with `std::cerr` in C++ or `print(value, file=sys.stderr)` after `import sys` in Python. |
+| Reuse a C++ build | Run again without changing the source or build settings. **Cached** marks runs that reused the executable. |
+| Test judge-only code | Turn on **Online Judge** for local C++ builds. It defines `ONLINE_JUDGE` and undefines `LOCAL` for the solution. The switch leaves submissions and stress-test helpers unchanged. |
+| Adjust the timeout | Click the time limit beside the problem title. Clear the override to use the imported or default limit. |
+| Find a counterexample | Expand **Stress test**, choose a generator and a brute-force reference, then start the test. Replay a failing seed or choose **Add as test case**. [Try the example programs](https://github.com/NoobTheLoop/LoopToAC/tree/main/examples/stress). |
+| Practice under time pressure | Run **LoopToAC: Contest Timer** for a practice countdown, or click the browser icon on a contest overview to import its schedule. |
 
-Use **Testcases → … → Edit C++ Template** or **Edit Python Template** to add optional placeholders to a UTF-8 template. LoopToAC fills them in when it creates a new solution, including the first time you switch languages. Reimporting preserves existing files. The template itself stays unchanged.
+Local checks normalize whitespace and compare output with the expected answer. Interactive problems, floating-point tolerances and tasks with multiple valid answers may need the official judge. Run only code, generators and reference programs you trust. They run directly on your computer.
+
+### Switch problems and languages
+
+Open another linked solution file to restore its saved cases. The first language switch copies the current cases and time limit. After that, C++ and Python keep separate edits. Reimporting preserves existing solution files. Set **LoopToAC → Default Language** to choose the language for future imports.
+
+### Customize your setup
+
+Open the gear in **LoopToAC → Testcases** or run **LoopToAC: Open Extension Settings**.
+
+- **C++** — Run **LoopToAC: Choose C++ Compiler** if `g++` is missing from your PATH. Choose the language standard, compiler flags and build preset in Settings.
+- **Python** — The default is `python` on Windows and `python3` elsewhere. Set **Python Path** to your interpreter or virtual environment executable. Local timing includes interpreter startup.
+- **Test cases** — Set `looptoac.outputLimitMiB` to adjust the default 10 MiB stdout limit per case. Turn off `looptoac.autoCollapsePassedTestCases` to keep passing cases open.
+
+### Start with a template
+
+Choose **Testcases → … → Edit C++ Template** or **Edit Python Template**. Use a UTF-8 file and place problem metadata in comments. For example, a Python template can start with these lines.
+
+```python
+# $id$ · $name$
+# $group$ · $url$
+
+def solve():
+    $CURSOR_PLACEHOLDER
+    pass
+
+solve()
+```
 
 | Placeholder | Example |
 | --- | --- |
-| `$name$` | A. Watermelon |
-| `$group$` | Codeforces Beta Round 4 (Div. 2 Only) |
-| `$platform$` | Codeforces |
-| `$id$` | CF 4 A |
+| `$name$`, `$id$` | A. Watermelon, CF 4 A |
+| `$group$`, `$platform$` | Codeforces Beta Round 4 (Div. 2 Only), Codeforces |
 | `$url$` | https://codeforces.com/contest/4/problem/A |
-| `$timeLimit$` | 1000 ms |
-| `$language$` | C++ or Python 3 |
-| `$time$` | 17:35:42 in local time |
-| `$date$` | 27-12-2026 in local time |
+| `$timeLimit$`, `$language$` | 1000 ms, Python 3 |
+| `$time$`, `$date$` | 17:35:42, 27-12-2026 in local time |
 
-Use problem and contest names in comments. If the full contest name is unavailable, `$group$` uses the short contest ID, such as `ABC 488` or `CF 4`.
+LoopToAC fills placeholders only when creating a solution. It removes `$CURSOR_PLACEHOLDER` and places the cursor at the first marker. If the full contest name is unavailable, `$group$` uses the short ID, such as `ABC 488` or `CF 4`.
 
-Place `$CURSOR_PLACEHOLDER` where you want to start typing, including any indentation before it. LoopToAC removes the marker and places the cursor there. If there are several markers, the first one sets the cursor position.
+## Submit and track a verdict
 
-## Daily use
+**Submit sends your solution to the judge.** Sign in to the correct account in your default browser first. LoopToAC uses that browser session to select the problem and language, fill the source code and submit it. For Python, it keeps a compatible selection or looks for CPython 3 or PyPy 3. If the site asks you to complete a verification check, finish it in the browser.
 
-- Choose **Run All** or run one case. Use `std::cerr` in C++ or `print(value, file=sys.stderr)` after `import sys` in Python for debug output. Press **Ctrl+Alt+.** to stop a local run.
-- Passing cases collapse automatically. Click a case heading to review its output and debug log. Failed cases expand, and **Run All** scrolls to the first failure if needed. To keep passing cases as you left them, turn off `looptoac.autoCollapsePassedTestCases` in Settings.
-- Turn on **Online Judge** below **Run All** to compile your solution with `ONLINE_JUDGE` defined and `LOCAL` undefined. This skips code guarded by `#ifndef ONLINE_JUDGE`, including local file redirection. The switch also applies to your solution during stress tests. Generators, references and submissions stay unchanged.
-- The switch is off by default and syncs with `looptoac.onlineJudge` in VS Code Settings. Turning it off restores your normal preset and custom flags. Remove any manual `-DONLINE_JUDGE` flag if you want the switch to control the macro.
-- Switch between linked solution files to restore saved cases. Use the **Testcases** gear to configure starter templates, compiler flags and local limits.
-- Choose **LoopToAC: Contest Timer** to start a practice countdown. Click the browser icon on a contest overview to follow the official schedule.
-- Expand **Stress test** to compare your solution with a brute-force reference using generated inputs. The generator, reference and solution can each use C++ or Python.
+Keep the tab open until the sidebar shows a submission number. After that, you can close the tab and leave VS Code and the browser running. Expand **Submissions** for history and statistics. On Codeforces, **Pretests passed** is provisional. Open the submission number for the official result after system testing.
 
-## Submissions
+## Troubleshooting
 
-For a Python solution, LoopToAC keeps a compatible Python 3 selection. Otherwise it prefers CPython 3 and can use PyPy 3. If there is no compatible option, automatic submission stops.
+- **Nothing imports.** Check that LoopToAC is listening on `localhost:10043` in the desired workspace. Only one VS Code window can receive imports at a time. Check browser site access and reload the problem tab.
+- **Upgrading from a local build.** Disable older `undefined_publisher.atcoderhelper` or `undefined_publisher.looptoac` installs, then reload VS Code. The Marketplace ID is `noobtheloop.looptoac`. Your solution files stay in place. VS Code stores saved cases and submission history separately for each extension ID.
+- **A verdict stalls.** Open its number to check the judge. If no number appears, check **My Submissions** before retrying to avoid sending the same solution twice. On Codeforces, make sure you can access the contest's **Submit Code** and **My Submissions** pages.
 
-**Submit sends your solution to the site you imported it from.** LoopToAC fills the task, language and code and submits them for you. If the site asks for verification, complete it in the browser. Keep the tab open until VS Code shows the submission number. You can then close the tab while keeping your browser and VS Code running.
-
-For Codeforces, make sure you can open the contest's **Submit Code** and **My Submissions** pages. LoopToAC uses your signed-in browser session. During a round, **Pretests passed** is provisional. If system testing starts after tracking ends, check the official result by clicking the submission number.
-
-Expand **Submissions** for workspace history and statistics. If a verdict stalls, click its number to refresh the result from the official page. If no number appears, check **My Submissions** before retrying.
-
-Only one LoopToAC workspace can listen on `localhost:10043` at a time. See the [project README](https://github.com/NoobTheLoop/LoopToAC#readme) for configuration, examples and troubleshooting.
+[Source code](https://github.com/NoobTheLoop/LoopToAC) · [Issues](https://github.com/NoobTheLoop/LoopToAC/issues) · [MIT license](LICENSE)

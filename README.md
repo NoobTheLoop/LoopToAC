@@ -13,7 +13,7 @@
 
 Download and extract the [latest LoopToAC source ZIP](https://github.com/NoobTheLoop/LoopToAC/archive/refs/heads/main.zip). It contains the VS Code extension in `looptoac` and the browser extension in `web`. Keep the `web` folder on your computer.
 
-Prebuilt packages are on [GitHub Releases](https://github.com/NoobTheLoop/LoopToAC/releases). Older releases use the previous name. For a LoopToAC build from the latest source, follow the steps below.
+Check [GitHub Releases](https://github.com/NoobTheLoop/LoopToAC/releases) for prebuilt packages. To build from the latest source, follow the steps below.
 
 ### 2. Install the VS Code extension
 
@@ -22,12 +22,12 @@ If you already have a VSIX, skip the build. Otherwise, open a terminal in the ex
 ```sh
 cd looptoac
 npm ci
-npx @vscode/vsce package --skip-license
+npx @vscode/vsce package
 ```
 
 In **VS Code → Extensions → … → Install from VSIX…**, select the downloaded file or the generated `.vsix` file in `looptoac`.
 
-**Upgrading from AtCoder Companion?** Disable the old VS Code extension before enabling LoopToAC. Both listen on port 10043. VS Code treats LoopToAC as a separate extension, so saved test cases and submission history stay with the old installation. Your solution files stay in place. LoopToAC reads existing settings until you set the corresponding `looptoac.*` options.
+**Upgrading from a local VSIX?** Disable earlier copies of AtCoder Companion or LoopToAC from `undefined_publisher` before enabling `noobtheloop.looptoac`. They share port 10043. Your files and settings stay in place. VS Code keeps saved test cases and submission history under the original extension ID.
 
 ### 3. Install the browser extension
 
