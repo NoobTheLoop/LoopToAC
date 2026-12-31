@@ -1,6 +1,14 @@
 # LoopToAC changelog
 
-## 0.4.0 (unreleased)
+## 0.4.1
+
+- Switch between saved problems faster. Opening an imported solution now renders the sidebar once.
+- Editing a test case sends only the field that changed. Run All updates progress in place, and the submission history keeps focus on unchanged rows.
+- Large outputs are compared incrementally. LoopToAC reports the first differing non-empty line without comparing the output again in the sidebar.
+- C++ cache checks read files in small parallel batches while still verifying the source, headers and executable.
+- Browser companion 1.6.1 shares overlapping verdict requests and skips unrelated submission details when tracking a known ID. Reload the companion after updating it.
+
+## 0.4.0
 
 - Added CodeChef practice and contest imports with samples, time limits, contest schedules and separate solution files.
 - Browser companion 1.6.0 supports C++ and Python submissions in the CodeChef editor, automatic verdict updates and links to official results. Reload the browser companion and allow access to www.codechef.com.

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "LoopToAC — Your CP Companion",
   "short_name": "LoopToAC",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Import AtCoder, Codeforces and CodeChef problems into VS Code, submit solutions and follow verdicts.",
   "permissions": [
     "activeTab",

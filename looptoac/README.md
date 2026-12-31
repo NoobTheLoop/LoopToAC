@@ -2,7 +2,7 @@
 
 Bring an **AtCoder**, **Codeforces** or **CodeChef** problem into VS Code, run its samples in **C++ or Python 3**, and follow the official verdict from the same sidebar.
 
-**[Download the browser companion from GitHub](https://github.com/NoobTheLoop/LoopToAC/archive/refs/heads/main.zip)** · [Setup guide](#get-started) · [Report an issue](https://github.com/NoobTheLoop/LoopToAC/issues)
+**[Download the browser companion from GitHub](https://github.com/NoobTheLoop/LoopToAC/releases/download/v0.4.1/looptoac-web-1.6.1.zip)** · [Setup guide](#get-started) · [Report an issue](https://github.com/NoobTheLoop/LoopToAC/issues)
 
 The browser companion handles imports and submissions. For local testing alone, open a `.cpp` or `.py` file and choose **New case** in LoopToAC.
 
@@ -13,11 +13,11 @@ The browser companion handles imports and submissions. For local testing alone, 
 ## Get started
 
 1. **Open a solutions folder** in desktop VS Code 1.120 or later. Install a GCC-compatible C++ compiler such as `g++`, Python 3, or both.
-2. **Load the browser companion.** Extract the [project ZIP](https://github.com/NoobTheLoop/LoopToAC/archive/refs/heads/main.zip) and keep its `web` folder in a permanent location. In Brave or Chrome, open `brave://extensions` or `chrome://extensions`, enable **Developer mode**, then choose **Load unpacked**. Select the `web` folder containing `manifest.json`. Pin LoopToAC to the toolbar.
+2. **Load the browser companion.** Extract the [browser ZIP](https://github.com/NoobTheLoop/LoopToAC/releases/download/v0.4.1/looptoac-web-1.6.1.zip) into a permanent folder. In Brave or Chrome, open `brave://extensions` or `chrome://extensions`, enable **Developer mode**, then choose **Load unpacked**. Select the extracted folder containing `manifest.json`. Pin LoopToAC to the toolbar.
 3. **Try [Codeforces 4A · Watermelon](https://codeforces.com/problemset/problem/4/A).** Click the LoopToAC toolbar icon on the problem page. VS Code opens `CF 4 A.cpp` with the sample and time limit in the sidebar. Prefer Python? Select **Python 3** below **Run All** to open `CF 4 A.py`.
 4. **Write your solution and select Run All.** Add a case with input `2` and expected output `NO`. It catches solutions that check only whether the weight is even.
 
-Use browser companion **1.6.0** with this version. If you update the same folder, click **Reload** on the browser extension card, grant site access for the judges you use and refresh open problem tabs.
+Use browser companion **1.6.1** with this version. If you update the same folder, click **Reload** on the browser extension card, grant site access for the judges you use and refresh open problem tabs.
 
 ### CodeChef
 
