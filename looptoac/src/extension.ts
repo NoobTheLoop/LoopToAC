@@ -402,7 +402,7 @@ export function activate(
 
                 const task = typeof data?.url === 'string' && taskInfo(data.url);
                 if (!task) {
-                    res.status(400).json({ error: 'Expected an AtCoder or Codeforces problem URL.' });
+                    res.status(400).json({ error: 'Expected an AtCoder, Codeforces or CodeChef problem URL.' });
                     return;
                 }
                 if (!isSamples(data.samples)) {

@@ -103,23 +103,25 @@ window.addEventListener('load', async () => {
             fields.every(field => !field.value && !field.placeholder && field.labels.length === 1 &&
                 card(3).querySelector('[data-copy-target="' + field.id + '"]')) && byId('actual3').readOnly);
         const task = document.body.dataset.problemUrl;
-        if (task.startsWith('https://codeforces.com/')) {
+        if (task.startsWith('https://codeforces.com/') || task.startsWith('https://www.codechef.com/')) {
             const revision = document.body.dataset.revision;
             const emit = message => window.dispatchEvent(new MessageEvent('message', { data: { revision, ...message } }));
-            const link = 'https://codeforces.com/contest/4/submission/456';
-            const verdict = { language: 'cpp', link, id: '456', pending: true, status: 'Pretests passed' };
+            const chef = task.startsWith('https://www.codechef.com/');
+            const site = chef ? 'CodeChef' : 'Codeforces';
+            const link = chef ? 'https://www.codechef.com/viewsolution/456' : 'https://codeforces.com/contest/4/submission/456';
+            const verdict = { language: 'cpp', link, id: '456', pending: true, status: chef ? 'Judging' : 'Pretests passed' };
             emit({ type: 'verdict', verdict });
-            check('pretests keep Submit disabled', byId('submitBtn').disabled && byId('official').dataset.tone === 'pending' &&
-                byId('officialStatus').textContent === 'Pretests passed');
+            check('pending verdict keeps Submit disabled', byId('submitBtn').disabled && byId('official').dataset.tone === 'pending' &&
+                byId('officialStatus').textContent === verdict.status);
             emit({ type: 'verdict', verdict: { ...verdict, pending: false, status: 'AC', time: '12 ms' } });
-            check('final Codeforces verdict and time', !byId('submitBtn').disabled && byId('official').dataset.tone === 'pass' &&
-                byId('officialHeading').textContent === 'Codeforces · C++' && byId('officialNote').textContent === '12 ms');
+            check('final ' + site + ' verdict and time', !byId('submitBtn').disabled && byId('official').dataset.tone === 'pass' &&
+                byId('officialHeading').textContent === site + ' · C++' && byId('officialNote').textContent === '12 ms');
             emit({ type: 'history', task, entries: [] });
             byId('openProblemBtn').click();
             byId('officialLink').click();
             byId('contestHistory').click();
             check('all links target the correct judge', links.length === 3 && links[0] === task && links[1] === link &&
-                links[2] === 'https://codeforces.com/contest/4/my');
+                links[2] === (chef ? task + '?tab=submissions' : 'https://codeforces.com/contest/4/my'));
         }
         log.textContent += 'DONE';
     } catch (error) {

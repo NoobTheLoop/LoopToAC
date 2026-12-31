@@ -2,8 +2,8 @@
   "name": "looptoac",
   "publisher": "noobtheloop",
   "displayName": "LoopToAC — Your CP Companion",
-  "description": "Import AtCoder and Codeforces problems, test C++ and Python solutions locally, and track live verdicts in VS Code.",
-  "version": "0.3.2",
+  "description": "Import AtCoder, Codeforces and CodeChef problems, test C++ and Python solutions locally, and track live verdicts in VS Code.",
+  "version": "0.4.0",
   "license": "SEE LICENSE IN LICENSE",
   "icon": "media/looptoac.png",
   "galleryBanner": {
@@ -34,6 +34,7 @@
     "competitive programming",
     "AtCoder",
     "Codeforces",
+    "CodeChef",
     "C++",
     "Python",
     "online judge",

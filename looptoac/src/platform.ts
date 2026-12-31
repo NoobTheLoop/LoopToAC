@@ -5,6 +5,13 @@ export function codeforcesContest(base: string) {
     }
 }
 
+export function codechefContest(base: string) {
+    const match = /^https:\/\/www\.codechef\.com\/([A-Z0-9][A-Z0-9_-]{0,39})$/.exec(base);
+    if (match && match[1] !== 'PRACTICE') {
+        return 'CC ' + match[1];
+    }
+}
+
 // Only these task URLs may create files, receive a solution or produce official links.
 export function taskInfo(raw: string) {
     const url = raw.replace(/[?#].*$/, '').replace(/\/$/, '');
@@ -15,6 +22,19 @@ export function taskInfo(raw: string) {
             platform: 'AtCoder' as const, url, contest: at[1], index: at[2],
             submit: base + '/submit?taskScreenName=' + at[2],
             mine: base + '/submissions/me', detail: base + '/submissions/'
+        };
+    }
+
+    // Practice and contest submissions have separate histories on CodeChef.
+    const chef = /^(https:\/\/www\.codechef\.com(?:\/[A-Z0-9][A-Z0-9_-]{0,39})?)\/problems\/([A-Z0-9][A-Z0-9_-]{0,39})$/.exec(url);
+    if (chef) {
+        const [, base, index] = chef;
+        const contest = base === 'https://www.codechef.com' ? 'CC' : codechefContest(base);
+        if (!contest) { return; }
+        return {
+            platform: 'CodeChef' as const, url, contest, index,
+            submit: base + '/submit/' + index, mine: url + '?tab=submissions',
+            detail: 'https://www.codechef.com/viewsolution/'
         };
     }
 

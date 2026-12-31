@@ -1,0 +1,77 @@
+<!doctype html>
+<meta charset="utf-8">
+<pre></pre>
+<div id="language-select" aria-controls="languages">C++</div>
+<div id="languages" role="listbox" hidden>
+    <div role="option" data-value="PYTH 3">Python3</div>
+    <div role="option" data-value="C++">C++</div>
+</div>
+<div id="submit-ide-v2"></div>
+<button id="submit_btn">Submit</button>
+<script src="../../../web/codechef.js"></script>
+<script src="../../../web/codechef_editor.js"></script>
+<script>
+const chef = globalThis.companionCodechef;
+const log = document.querySelector('pre');
+const check = (name, ok) => { log.textContent += name + (ok ? ' PASS\n' : ' FAIL\n'); };
+const rejects = fn => { try { fn(); } catch { return true; } return false; };
+const page = chef.origin + '/submit/FLOW001#companion-00000000-0000-0000-0000-000000000000';
+const locationMock = new URL(page);
+// Give the same serialized function used by the worker a local, simulated site.
+const editor = new Function('location', 'return (' + globalThis.companionChefEditor.toString() + ')')(locationMock);
+const select = document.getElementById('language-select');
+const menu = document.getElementById('languages');
+const button = document.getElementById('submit_btn');
+let clicks = 0, value = '', readOnly = false;
+const ace = { getReadOnly: () => readOnly, getValue: () => value, setValue: text => { value = text; }, commands: { commands: {} } };
+document.getElementById('submit-ide-v2').env = { editor: ace };
+select.onmousedown = () => { menu.hidden = false; };
+menu.onclick = e => { if (!menu.hidden) select.textContent = e.target.textContent; menu.hidden = true; };
+button.onclick = () => { clicks++; };
+(async () => {
+    const info = chef.page(page);
+    check('practice submit targets one problem', info.contest === 'PRACTICE' && info.task === '/problems/FLOW001');
+    check('solution links', chef.page(chef.origin + '/viewsolution/123').id === '123');
+    const data = { problem_name: 'Add', max_timelimit: '1.5', contest_name: 'Round',
+        time: { submit_start_date: 1000, end_date: 1100 },
+        problemComponents: { sampleTestCases: [
+            { input: '1\r\n 1  2', output: '3\n' }, { isDeleted: true }, { input: 'x', output: '' }
+        ] } };
+    const demo = chef.problem(info, data);
+    check('practice skips schedule and deleted cases', !demo.schedule && demo.samples.length === 2 && demo.timeLimitMs === 1500);
+    check('preserves whitespace and blank output', demo.samples[0].input === '1\n 1  2' && demo.samples[1].output === '');
+    const contest = chef.problem(chef.page(chef.origin + '/START100A/problems/AIRINDEX'), data);
+    check('contest timer and title', contest.schedule.start === 1000000 && contest.schedule.end === 1100000 && contest.group === 'Round');
+    check('reject missing sample fields', rejects(() => chef.problem(info, { problemComponents: { sampleTestCases: [{}] } })));
+    check('reject login and malformed responses', rejects(() => chef.readRows(info, {})) &&
+        rejects(() => chef.readRows(info, { submissions: [{ id: '../1' }] })));
+    const rows = chef.readRows(info, { submissions: [null, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 999]
+        .map((result_code, i) => ({ id: i + 1, result_code, language: 'PyPy 3' })) });
+    check('running, scored and unknown statuses', rows.map(r => r.status).join() ===
+        'Judging,Judging,AC,PARTIAL,WA,TLE,RE,CE,MLE,RE,IE,FAIL,Judging' && rows.every(r => r.language === 'python'));
+    for (const [lang, code] of [['python', 'print(1)'], ['cpp', 'int main() {\r\n}']]) {
+        clicks = 0;
+        check(lang + ' waits for approval', await editor(page, lang, code, 'prepare') === 'prepared' &&
+            !clicks && value === code.replace(/\r\n/g, '\n') && chef.language(select.textContent) === lang);
+        check(lang + ' one approved click', await editor(page, lang, code, 'submit') === 'clicked' && clicks === 1);
+    }
+    const run = () => editor(page, 'cpp', value, 'submit');
+    clicks = 0;
+    check('edited source cancels', await editor(page, 'cpp', 'other', 'submit') === 'changed' && !clicks);
+    button.disabled = true;
+    check('disabled Submit cancels', await run() === 'changed' && !clicks);
+    button.disabled = false;
+    readOnly = true;
+    check('read-only source blocked', await editor(page, 'cpp', 'code', 'prepare') === 'blocked' && !clicks);
+    readOnly = false;
+    ace.commands.commands.disablePaste = {};
+    check('restricted editor blocked', await editor(page, 'cpp', 'code', 'prepare') === 'blocked' && !clicks);
+    delete ace.commands.commands.disablePaste;
+    select.textContent = 'Python3';
+    check('changed language cancels', await run() === 'changed' && !clicks);
+    select.textContent = 'C++';
+    locationMock.pathname = '/submit/OTHER';
+    check('navigation cancels', await run() === 'changed' && !clicks);
+    log.textContent += 'DONE';
+})().catch(error => { log.textContent += error.message + ' FAIL'; });
+</script>

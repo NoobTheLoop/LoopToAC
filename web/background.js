@@ -1,5 +1,8 @@
 importScripts('codeforces.js');
+importScripts('codechef.js');
+importScripts('codechef_editor.js');
 const cf = globalThis.companionCodeforces;
+const chef = globalThis.companionCodechef;
 
 // MV3 workers have no DOM and can be suspended. Keep bounded polling and
 // DOMParser in an extension document independent of the originating tab.
@@ -14,7 +17,7 @@ async function forwardTracking(message) {
         if (message.stop) return false;
         creating ??= chrome.offscreen.createDocument({
             url: path, reasons: ['DOM_PARSER'],
-            justification: 'Read AtCoder and Codeforces results while submitted solutions are being judged.'
+            justification: 'Read AtCoder, Codeforces and CodeChef results while submitted solutions are being judged.'
         }).finally(() => { creating = undefined; });
         await creating;
     }
@@ -77,12 +80,13 @@ async function contestFor(page) {
 
 chrome.action.onClicked.addListener(async (tab) => {
     const codeforces = tab.url?.startsWith(cf.origin + '/');
-    if (!tab.id || (!codeforces && !tab.url?.startsWith('https://atcoder.jp/'))) return;
+    const codechef = tab.url?.startsWith(chef.origin + '/');
+    if (!tab.id || (!codechef && !codeforces && !tab.url?.startsWith('https://atcoder.jp/'))) return;
 
     try {
         await chrome.scripting.executeScript({
             target: { tabId: tab.id },
-            files: [codeforces ? 'codeforces.js' : 'samples.js', 'content.js']
+            files: [codechef ? 'codechef.js' : codeforces ? 'codeforces.js' : 'samples.js', 'content.js']
         });
     } catch (err) {
         console.log('Failed to inject content script:', err);
@@ -92,11 +96,19 @@ chrome.action.onClicked.addListener(async (tab) => {
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (sender.id !== chrome.runtime.id || sender.frameId > 0) return;
     const cfPage = cf.page(sender.url);
-    if (!cfPage && !sender.url?.startsWith('https://atcoder.jp/contests/')) return;
+    const chefPage = chef.page(sender.url);
+    if (!cfPage && !chefPage && !sender.url?.startsWith('https://atcoder.jp/contests/')) return;
     const base = 'http://localhost:10043/';
     if (message.type === 'companionImport' || message.type === 'companionContest') {
         const page = new URL(sender.url).pathname;
-        if (cfPage) {
+        if (chefPage) {
+            const { title, group, samples, timeLimitMs, schedule } = message;
+            if (message.type === 'companionImport' && chefPage.task) {
+                sendToVSCode(base, '', { url: chef.origin + chefPage.task, title, group, samples, timeLimitMs, schedule }).then(respond);
+            } else if (message.type === 'companionContest' && chefPage.route === 'contest') {
+                sendToVSCode(base, 'contest', { url: chef.origin + '/' + chefPage.contest, schedule }).then(respond);
+            } else return;
+        } else if (cfPage) {
             const importing = message.type === 'companionImport';
             if (importing ? !cfPage.task : cfPage.route !== 'problems') return;
             const { title, samples, timeLimitMs } = message;
@@ -118,17 +130,33 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         }
     } else if (message.type === 'companionClaim') {
         // Chromium may omit the fragment from MessageSender.url. VS Code checks the full token.
-        if (message.page?.split('#')[0] !== sender.url.split('#')[0] || (cfPage && cfPage.route !== 'submit')) return;
+        if (message.page?.split('#')[0] !== sender.url.split('#')[0] || (cfPage && cfPage.route !== 'submit') ||
+            (chefPage && chefPage.route !== 'submit')) return;
         fetch(base + 'claim', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ token: message.token, url: message.page, supportsPython: message.supportsPython === true }),
             signal: AbortSignal.timeout(8000)
         })
             .then(r => r.json()).then(respond).catch(() => respond(null));
+    } else if (message.type === 'companionChefEditor') {
+        const { page, code, language, phase } = message;
+        if (chefPage?.route !== 'submit' || !sender.tab?.id || !sender.documentId ||
+            page?.split('#')[0] !== sender.url.split('#')[0] || !/#companion-[\da-f-]{36}$/.test(page) ||
+            !['prepare', 'submit'].includes(phase) || !['cpp', 'python'].includes(language) ||
+            typeof code !== 'string' || !code.trim()) return;
+        // Ace belongs to the page's JS world. Pin both calls to the original
+        // document so navigation cannot transfer a solution to another tab or site.
+        chrome.scripting.executeScript({
+            target: { tabId: sender.tab.id, documentIds: [sender.documentId] },
+            world: 'MAIN', func: globalThis.companionChefEditor, args: [page, language, code, phase]
+        }).then(results => respond(results[0]?.result || 'blocked')).catch(() => respond('blocked'));
     } else if (message.type === 'companionDetail') {
         const page = new URL(sender.url);
         const match = page.pathname.match(/^\/contests\/([\w-]+)\/submissions\/(\d{1,16})\/?$/);
-        if (cfPage) {
+        if (chefPage) {
+            const info = chef.page(chef.origin + message.task);
+            if (!chefPage.id || chefPage.id !== message.id || !info?.task || info.task !== message.task) return;
+        } else if (cfPage) {
             const info = cf.page(cf.origin + message.task);
             if (!cfPage.id || cfPage.id !== message.id || !info?.task || info.contest !== cfPage.contest) return;
         } else if (!match || message.id !== match[2] || !message.task?.startsWith('/contests/' + match[1] + '/tasks/')) return;
@@ -140,7 +168,9 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         }).then(r => respond(r.ok ? 'ok' : r.status === 409 ? 'expired' : 'offline'))
             .catch(() => respond('offline'));
     } else if (message.type === 'companionVerdict') {
-        if (cfPage) {
+        if (chefPage) {
+            if (chefPage.route !== 'submit' || message.url !== chef.origin + chefPage.task) return;
+        } else if (cfPage) {
             const info = cf.page(message.url);
             if (!info?.task || info.contest !== cfPage.contest || !['submit', 'my'].includes(cfPage.route)) return;
         } else if (!message.url?.startsWith('https://atcoder.jp/contests/')) return;

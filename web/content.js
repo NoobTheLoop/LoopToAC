@@ -37,6 +37,23 @@
     }
 
     async function sendProblemToVSCode() {
+        if (location.origin === 'https://www.codechef.com') {
+            try {
+                const chef = globalThis.companionCodechef;
+                const info = chef.page(location.href);
+                if (!info) throw new Error('Open a CodeChef problem or contest first.');
+                const message = info.task
+                    ? { type: 'companionImport', ...chef.problem(info, await chef.problemData(info)) }
+                    : info.route === 'contest' && { type: 'companionContest', schedule: await chef.contestTimes(info) };
+                if (!message) throw new Error('Open a CodeChef problem or contest first.');
+                if (chef.page(location.href)?.task !== info.task || chef.page(location.href)?.contest !== info.contest) return;
+                const result = await chrome.runtime.sendMessage(message);
+                if (!result?.ok) throw new Error(result?.error || 'Reload the browser extension.');
+            } catch (error) {
+                alert('LoopToAC: ' + error.message);
+            }
+            return;
+        }
         if (location.origin === 'https://codeforces.com') {
             try {
                 const cf = globalThis.companionCodeforces;

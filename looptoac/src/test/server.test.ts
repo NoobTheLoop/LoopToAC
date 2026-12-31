@@ -202,6 +202,57 @@ suite('Extension activation and local server', function () {
         assert.equal(saved?.pending, false);
     });
 
+    test('CodeChef practice and contest submissions keep separate source files and official verdicts', async () => {
+        const practice = 'https://www.codechef.com/problems/AIRINDEX';
+        const url = 'https://www.codechef.com/START100A/problems/AIRINDEX';
+        const view = fakeView();
+        testcaseSidebar.resolveWebviewView(view.view);
+        vscode.workspace.openTextDocument = async (file: string) =>
+            fakeDocument('file', file, fs.readFileSync(file, 'utf8'));
+        const action = (type: string, args = {}) => view.send({
+            type, ...args, revision: view.view.webview.html.match(/data-revision="(\d+)"/)[1], problemUrl: url
+        });
+        for (const link of [practice, url]) {
+            const body = { url: link + '?tab=statement', title: 'Air Quality Index', samples: [sample('50', 'YES')], timeLimitMs: 1500 };
+            assert.equal((await send('POST', '/', { body })).status, 200);
+            assert.match(view.view.webview.html, /data-site="CodeChef"/);
+            assert.ok(view.view.webview.html.includes('data-url="' + link + '?tab=submissions"'));
+            assert.match(view.view.webview.html, /data-ms="1500"/);
+        }
+        assert.ok(fs.existsSync(path.join(app.dir, 'CC AIRINDEX.cpp')));
+        assert.ok(fs.existsSync(path.join(app.dir, 'CC START100A AIRINDEX.cpp')));
+        await action('switch_language', { language: 'python' });
+        const file = path.join(app.dir, 'CC START100A AIRINDEX.py');
+        assert.match(fs.readFileSync(file, 'utf8'), /def solve/);
+        const code = 'print("YES" if int(input()) < 100 else "NO")';
+        fs.writeFileSync(file, code);
+        await action('run', { input: '50', expected: 'YES', index: 0, runId: 1 });
+        assert.equal(view.posted.at(-1).ok, true);
+        let page = '';
+        vscode.env.openExternal = async (uri: any) => { page = uri.toString(); return true; };
+        await action('submit');
+        assert.match(page, /^https:\/\/www\.codechef\.com\/START100A\/submit\/AIRINDEX#companion-[\da-f-]{36}$/);
+        const token = page.split('#companion-')[1];
+        const claim = (link: string) => send('POST', '/claim', { body: { token, url: link, supportsPython: true } });
+        assert.equal((await claim(page.replace('/START100A', ''))).body.type, 'none');
+        assert.deepEqual((await claim(page)).body, { type: 'submit', code, url, language: 'python' });
+        const row = { token, url, id: '456', status: 'Judging' };
+        assert.equal((await send('POST', '/verdict', { body: row })).status, 204);
+        assert.equal((await send('POST', '/verdict/detail', { body: { ...row, url: practice, status: 'AC' } })).status, 409);
+        assert.equal((await send('POST', '/verdict', { body: { ...row, status: 'AC' } })).status, 204);
+        assert.equal(testcaseSidebar.history?.latest(url)?.link, 'https://www.codechef.com/viewsolution/456');
+        assert.equal(testcaseSidebar.history?.latest(url)?.pending, false);
+        assert.equal(testcaseSidebar.history?.latest(practice), undefined);
+    });
+
+    test('CodeChef imports reject unrelated and malformed pages', async () => {
+        for (const url of ['https://www.codechef.com.example/problems/TEST', 'http://www.codechef.com/problems/TEST',
+            'https://www.codechef.com/submit/TEST', 'https://www.codechef.com/problems/../TEST',
+            'https://www.codechef.com/viewsolution/123', 'https://www.codechef.com/problems/TEST/extra']) {
+            assert.equal((await send('POST', '/', { body: { url, samples: [] } })).status, 400);
+        }
+    });
+
     test('Codeforces imports reject malformed, unrelated or lookalike pages', async () => {
         for (const url of ['http://codeforces.com/contest/4/problem/A', 'https://codeforces.com.example/contest/4/problem/A',
             'https://codeforces.com/contest/4/problem/A/extra', 'https://codeforces.com/contest/4/submit',

@@ -1,6 +1,6 @@
 # LoopToAC — Your CP Companion
 
-Bring an **AtCoder** or **Codeforces** problem into VS Code, run its samples in **C++ or Python 3**, and follow the official verdict from the same sidebar.
+Bring an **AtCoder**, **Codeforces** or **CodeChef** problem into VS Code, run its samples in **C++ or Python 3**, and follow the official verdict from the same sidebar.
 
 **[Download the browser companion from GitHub](https://github.com/NoobTheLoop/LoopToAC/archive/refs/heads/main.zip)** · [Setup guide](#get-started) · [Report an issue](https://github.com/NoobTheLoop/LoopToAC/issues)
 
@@ -17,7 +17,13 @@ The browser companion handles imports and submissions. For local testing alone, 
 3. **Try [Codeforces 4A · Watermelon](https://codeforces.com/problemset/problem/4/A).** Click the LoopToAC toolbar icon on the problem page. VS Code opens `CF 4 A.cpp` with the sample and time limit in the sidebar. Prefer Python? Select **Python 3** below **Run All** to open `CF 4 A.py`.
 4. **Write your solution and select Run All.** Add a case with input `2` and expected output `NO`. It catches solutions that check only whether the weight is even.
 
-Use browser companion **1.5.1** with this version. If you update the same folder, click **Reload** on the browser extension card and refresh open problem tabs.
+Use browser companion **1.6.0** with this version. If you update the same folder, click **Reload** on the browser extension card, grant site access for the judges you use and refresh open problem tabs.
+
+### CodeChef
+
+Open [Add Two Numbers](https://www.codechef.com/problems/FLOW001) and click the toolbar icon to import the samples and time limit. Practice files use names like `CC FLOW001.cpp`. Contest filenames include the contest code, such as `CC START100A AIRINDEX.py`. Click the icon on a contest overview to import its schedule.
+
+Sign in and complete any account verification before submitting. **Submit** fills CodeChef’s desktop editor and clicks its Submit button once. Save any separate browser draft first. LoopToAC checks your submissions in the background, so you can follow the result in VS Code without refreshing CodeChef. Course exercises, read-only editors and contests that disable pasting are unsupported.
 
 ## Test and debug
 
