@@ -23,7 +23,7 @@ export interface ProblemSession {
     imported?: Sample[];
 }
 
-const sameSamples = (a: Sample[], b: Sample[]) =>
+export const sameSamples = (a: Sample[], b: Sample[]) =>
     a.length === b.length && a.every((s, i) => s.input === b[i].input && s.output === b[i].output);
 
 // Without a record of the import (sessions from older versions), only an empty
@@ -82,6 +82,9 @@ export class SessionStore {
     private active = '';
     private timer?: NodeJS.Timeout;
     private pending: Promise<void> = Promise.resolve();
+    private saveQueued = false;
+    // Store keys so replacing a session after an edit never leaves an outdated reference.
+    private fileKeys?: Map<string, string | null>;
 
     constructor(private state: Pick<Memento, 'get' | 'update'>,
                 private onError: (err: unknown) => void) {
@@ -113,19 +116,33 @@ export class SessionStore {
         return this.problems.values();
     }
 
-    // Imported files live directly under the first workspace folder.
+    private fileKey(filename: string) {
+        return process.platform === 'win32' ? filename.toLowerCase() : filename;
+    }
+
+    // Only direct children of the workspace root can be linked solutions.
     selectFile(root: string, file: string) {
-        const matches = [...this.values()].filter(p =>
-            path.relative(path.join(root, p.filename), file) === '');
-        if (matches.length !== 1) {
-            return undefined;
+        const relative = path.relative(root, file);
+        if (!relative || path.basename(relative) !== relative) {
+            return;
         }
-        const session = matches[0];
-        if (this.current !== session) {
-            this.active = sessionKey(session.url, languageOf(session.filename));
+        if (!this.fileKeys) {
+            this.fileKeys = new Map();
+            for (const [key, session] of this.problems) {
+                const name = this.fileKey(session.filename);
+                // Old workspaces can have ambiguous filenames.
+                this.fileKeys.set(name, this.fileKeys.has(name) ? null : key);
+            }
+        }
+        const key = this.fileKeys.get(this.fileKey(relative));
+        if (!key) {
+            return;
+        }
+        if (this.active !== key) {
+            this.active = key;
             this.save();
         }
-        return session;
+        return this.current;
     }
 
     filenameFor(url: string, stem: string, language: Language = 'cpp') {
@@ -142,6 +159,16 @@ export class SessionStore {
         return filename;
     }
 
+    renameFile(url: string, filename: string) {
+        const key = sessionKey(url, languageOf(filename));
+        const session = this.problems.get(key);
+        if (session) {
+            this.problems.set(key, { ...session, filename });
+            this.fileKeys = undefined;
+            this.save();
+        }
+    }
+
     open(url: string, title: string, filename: string, samples: Sample[], importedTimeLimitMs?: unknown, group?: string) {
         this.active = sessionKey(url, languageOf(filename));
         const previous = this.current;
@@ -153,6 +180,7 @@ export class SessionStore {
             samples: previous && edited(previous) ? previous.samples : samples,
             imported: samples
         };
+        this.fileKeys = undefined;
         this.problems.set(this.active, session);
         this.save();
         return session;
@@ -193,9 +221,16 @@ export class SessionStore {
     private save() {
         clearTimeout(this.timer);
         this.timer = undefined;
-        const snapshot: Snapshot = { active: this.active, problems: [...this.values()] };
-        this.pending = this.pending.then(() => this.state.update(storageKey, snapshot))
-            .catch(this.onError);
+        // While a write is in flight, retain only one follow-up snapshot.
+        if (this.saveQueued) {
+            return;
+        }
+        this.saveQueued = true;
+        this.pending = this.pending.then(() => {
+            this.saveQueued = false;
+            const snapshot: Snapshot = { active: this.active, problems: [...this.values()] };
+            return this.state.update(storageKey, snapshot);
+        }).catch(this.onError);
     }
 
     flush() {

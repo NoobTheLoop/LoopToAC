@@ -114,6 +114,23 @@ suite('Extension activation and local server', function () {
         await waitFor(() => statusItems.some(i => /listening/i.test(String(i.tooltip))), 'the status bar shows the server');
     });
 
+    test('opening an import renders once and switching tabs still follows the active file', async () => {
+        const view = fakeView();
+        views.get('looptoac.testcasesView').resolveWebviewView(view.view);
+        const revision = () => Number(view.view.webview.html.match(/data-revision="(\d+)"/)[1]);
+        const before = revision();
+        const body = { url: task, title: 'A - Demo', samples: [sample('1', '2')] };
+        assert.equal((await send('POST', '/', { body })).status, 200);
+        assert.equal(revision(), before + 1);
+        assert.ok(view.view.webview.html.includes(task));
+        await vscode.window.showTextDocument(fakeDocument('file', path.join(app.dir, 'scratch.py'), ''));
+        assert.equal(revision(), before + 2);
+        assert.ok(view.view.webview.html.includes('scratch.py'));
+        await vscode.window.showTextDocument(fakeDocument('file', path.join(app.dir, 'ABC 350 A.cpp'), ''));
+        assert.equal(revision(), before + 3);
+        assert.ok(view.view.webview.html.includes(task));
+    });
+
     test('submit opens AtCoder and hands the code to the browser extension exactly once', async () => {
         assert.equal((await send('POST', '/', { body: { url: task, title: 'A - Demo', samples: [] } })).status, 200);
         const file = path.join(app.dir, 'ABC 350 A.cpp');

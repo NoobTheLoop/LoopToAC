@@ -14,16 +14,24 @@ function closeWhenIdle() {
 function remove(job) {
     clearTimeout(job.timer);
     jobs.delete(job.token);
+    if (![...jobs.values()].some(other => other.listKey === job.listKey)) {
+        requests.delete(job.listKey);
+    }
     closeWhenIdle();
 }
 
 // CodeChef returns one problem's submissions. The other sites return the whole contest.
 function results(job) {
-    const key = job.chef ? job.url : job.contest;
+    const key = job.listKey;
     const cached = requests.get(key);
-    if (cached && Date.now() < cached.until) return cached.promise;
+    if (cached && (cached.pending || Date.now() < cached.until)) return cached.promise;
     const promise = job.chef ? globalThis.companionCodechef.list(job.chef) : tracker.list(job.contest);
-    requests.set(key, { promise, until: Date.now() + 3500 });
+    // Share slow reads until they finish. Never extend freshness by the network latency.
+    const request = { promise, pending: true, until: Date.now() + 3500 };
+    requests.set(key, request);
+    promise.then(() => { request.pending = false; }, () => {
+        if (requests.get(key) === request) requests.delete(key);
+    });
     return promise;
 }
 
@@ -97,6 +105,7 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     clearTimeout(old?.timer);
     const job = { token, url, id, status, before, sent, language: msg.language, until: sent + TRACK_WINDOW_MS,
         chef, contest: chef?.contest ?? page?.contest ?? match[1], task: page?.task ?? new URL(url).pathname };
+    job.listKey = chef ? url : job.contest;
     jobs.set(token, job);
     schedule(job, 4000);
     respond(true);

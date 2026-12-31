@@ -69,12 +69,12 @@ globalThis.companionCodeforces = (() => {
         return verdicts.get(key) || verdicts.get(name) || (test ? 'Testing on test ' + test[1] : 'Judging');
     }
 
-    function readRows(doc, contest, detailId) {
+    function readRows(doc, contest, detailId, pinnedId) {
         const rows = [];
         const selector = detailId ? 'tr[data-submission-id], table.status-frame-datatable tr, .datatable tr' : 'tr[data-submission-id]';
         for (const row of doc.querySelectorAll(selector)) {
             const id = row.getAttribute('data-submission-id') || (text(row.cells[0]) === detailId ? detailId : '');
-            if (!/^\d{1,16}$/.test(id) || (detailId && id !== detailId)) continue;
+            if (!/^\d{1,16}$/.test(id) || (detailId && id !== detailId) || (pinnedId && id !== pinnedId)) continue;
             const link = row.querySelector('a[href*="/problem/"]');
             if (!link) continue;
             const info = page(new URL(link.getAttribute('href'), origin + contest + '/').href);

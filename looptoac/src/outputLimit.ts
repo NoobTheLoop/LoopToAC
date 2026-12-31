@@ -22,7 +22,13 @@ export class LimitedOutput {
         while (offset < count) {
             const position = this.size % pageSize;
             if (position === 0) {
-                this.pages.push(Buffer.allocUnsafe(pageSize));
+                // Most solutions only print a few bytes. Grow the first page on demand.
+                const small = !this.size && count < 1024;
+                this.pages.push(Buffer.allocUnsafe(small ? 1024 : pageSize));
+            } else if (this.pages[0].length < pageSize && position + count - offset > this.pages[0].length) {
+                const first = Buffer.allocUnsafe(pageSize);
+                this.pages[0].copy(first, 0, 0, position);
+                this.pages[0] = first;
             }
             const length = Math.min(pageSize - position, count - offset);
             chunk.copy(this.pages[this.pages.length - 1], position, offset, offset + length);
@@ -38,7 +44,12 @@ export class LimitedOutput {
     }
 
     text(preserveWhitespace = false) {
-        const value = Buffer.concat(this.pages, this.size).toString('utf8');
+        if (!this.size) {
+            return '';
+        }
+        const value = this.pages.length === 1
+            ? this.pages[0].toString('utf8', 0, this.size)
+            : Buffer.concat(this.pages, this.size).toString('utf8');
         return preserveWhitespace ? value : value.trim();
     }
 }

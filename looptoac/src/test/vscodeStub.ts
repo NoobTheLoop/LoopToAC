@@ -76,6 +76,7 @@ export function resetVscode() {
         }
     };
     const show = (kind: string) => async (text: string) => { messages.push(kind + ': ' + text); return undefined; };
+    let changeEditor: ((editor: { document: FakeDocument }) => void) | undefined;
     vscode.window = {
         activeTextEditor: undefined,
         visibleTextEditors: [],
@@ -83,7 +84,7 @@ export function resetVscode() {
         showInformationMessage: show('info'),
         showWarningMessage: show('warning'),
         showInputBox: async () => undefined,
-        showTextDocument: async () => undefined,
+        showTextDocument: async (document: FakeDocument) => changeEditor?.({ document }),
         createOutputChannel: () => ({ appendLine() {}, dispose() {} }),
         createStatusBarItem: () => {
             const item: FakeStatusItem & Record<string, unknown> = {
@@ -99,7 +100,10 @@ export function resetVscode() {
             views.set(id, provider);
             return { dispose: () => views.delete(id) };
         },
-        onDidChangeActiveTextEditor: disposable,
+        onDidChangeActiveTextEditor: (listener: typeof changeEditor) => {
+            changeEditor = listener;
+            return { dispose() { changeEditor = undefined; } };
+        },
         onDidChangeWindowState: disposable
     };
     vscode.workspace = {

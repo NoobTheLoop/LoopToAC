@@ -2,6 +2,18 @@ import * as assert from 'node:assert/strict';
 import { LimitedOutput } from '../outputLimit';
 
 suite('Local stdout limit', () => {
+    test('grows a short first write across pages with split UTF-8 characters', () => {
+        const output = new LimitedOutput();
+        const value = 'x'.repeat(1023) + '€' + 'y'.repeat(65535 - 1026) + '€end';
+        const bytes = Buffer.from(value);
+        output.append(bytes.subarray(0, 1));
+        output.append(bytes.subarray(1, 1024));
+        assert.equal(output.preview(), 'x'.repeat(1023));
+        output.append(bytes.subarray(1024));
+        assert.equal(output.text(), value);
+        assert.equal(output.preview(), value.slice(0, -4));
+    });
+
     test('allows exactly 10 MiB and rejects the next byte', () => {
         const output = new LimitedOutput();
         const block = Buffer.alloc(1024 * 1024, 97);

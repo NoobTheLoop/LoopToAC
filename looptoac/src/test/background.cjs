@@ -74,6 +74,9 @@ function setup(t, language = 'cpp', problem = url) {
     worker({ chrome, URL, AbortSignal, fetch: bridge });
     return {
         pages, reads, events, tracker, closed: () => closed,
+        trackAnotherTask: () => send({
+            type: 'trackVerdict', token: 'second', url: url.slice(0, -1) + 'b', before: 100, sent: now, language
+        }),
         report: (status, id) => new Promise(resolve => {
             const message = { type: 'companionVerdict', token, url: problem, status, id, before: 100, sent, language };
             assert.equal(onMessage(message, { id: 'local', url: page }, resolve), true);
@@ -88,6 +91,36 @@ function setup(t, language = 'cpp', problem = url) {
         }
     };
 }
+
+test('overlapping polls for two tasks share a slow contest request past the freshness window', async t => {
+    const s = setup(t);
+    assert.equal(await s.report('confirming'), 'tracking');
+    let finish;
+    s.pages.push(new Promise(resolve => { finish = resolve; }));
+    const first = s.tick();
+    assert.equal(s.reads.length, 1);
+    assert.equal(await s.trackAnotherTask(), true);
+    const second = s.tick(); // Four seconds later, before the first fetch has resolved.
+    finish([]);
+    await Promise.all([first, second]);
+    assert.equal(s.reads.length, 1);
+    s.pages.push([row('101', 'AC')]);
+    await s.tick();
+    await s.tick();
+    assert.equal(s.reads.length, 2, 'the next round refreshes the completed request once');
+    assert.equal(s.tracker.get(url).status, 'AC');
+});
+
+test('pinned AtCoder reads skip unrelated cells and require an exact ID', () => {
+    const context = vm.createContext({ URL });
+    vm.runInContext(script('verdict.js'), context);
+    const unrelated = row('1234', 'AC');
+    Object.defineProperty(unrelated, 'cells', { get() { throw new Error('read unrelated cells'); } });
+    const doc = { querySelectorAll: () => [unrelated, row('123', 'WJ')] };
+    const results = context.loopToACVerdicts.readRows(doc, contest, '123');
+    assert.equal(results.length, 1);
+    assert.equal(results[0].status, 'WJ');
+});
 
 test('tab closed at confirmation: discover ID, track progress, stop and close', async t => {
     const s = setup(t);

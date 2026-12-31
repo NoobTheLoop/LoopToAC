@@ -98,6 +98,8 @@ async function submit(language, mode) {
     check('live progress', row().status === 'Testing on test 6');
     check('time and memory', row().time === '15 ms' && row().memory === '256 KB');
     check('another contest cannot match', tracker.readRows(status, '/contest/5').length === 0);
+    check('pinned reads match only the exact submission', tracker.readRows(status, '/contest/4', '12').length === 0 &&
+        tracker.readRows(status, '/contest/4', '123')[0]?.id === '123');
     const cell = status.querySelector('span');
     cell.setAttribute('submissionVerdict', 'OK');
     cell.textContent = 'Pretests passed';

@@ -8,6 +8,7 @@ import { StressPanel } from '../stressPanel';
 import { findFileDocument } from '../documents';
 import { compilerSettings } from '../compiler';
 import { configuration } from '../settings';
+import { SubmissionHistory } from '../history';
 
 const url = 'https://atcoder.jp/contests/abc001/tasks/abc001_a';
 
@@ -30,6 +31,58 @@ async function submitWith(documents: any[], sourcePath: string) {
     await view.send({ type: 'submit', revision: String((provider as any).revision), problemUrl: url });
     return { submitted, posted: view.posted };
 }
+
+suite('Sidebar updates', () => {
+    setup(resetVscode);
+
+    test('edits one field at its current position without modifying the imported samples', async () => {
+        const provider = new TestcaseSidebarProvider();
+        const view = fakeView();
+        const samples = [{ input: '1', output: '2' }, { input: '3', output: '4' }];
+        const changes: any[][] = [];
+        provider.showProblem(samples, { url, onSamplesChanged: updated => changes.push(updated) }, false);
+        provider.resolveWebviewView(view.view);
+        const revision = view.view.webview.html.match(/data-revision="(\d+)"/)[1];
+        const edit = { type: 'sample_edited', revision, problemUrl: url, position: 1, field: 'output', value: '9' };
+        await view.send(edit);
+        assert.equal(changes[0][0], samples[0]);
+        assert.deepEqual(changes[0][1], { input: '3', output: '9' });
+        assert.equal(samples[1].output, '4');
+        await view.send({ type: 'samples_updated', revision, problemUrl: url, samples: [samples[1]] });
+        for (const invalid of [edit, { ...edit, position: 0, field: 'other' }, { ...edit, position: 0, value: 9 }]) {
+            await view.send(invalid);
+        }
+        await view.send({ ...edit, position: 0, field: 'input' });
+        assert.deepEqual(changes[2], [{ input: '9', output: '4' }]);
+        provider.showProblem([], { url, onSamplesChanged: updated => changes.push(updated) }, false);
+        await view.send({ ...edit, position: 0 });
+        assert.equal(changes.length, 3);
+    });
+
+    test('sends only counts until history details are requested and resets on problem change', async () => {
+        const provider = new TestcaseSidebarProvider();
+        const view = fakeView();
+        provider.history = new SubmissionHistory(memento(), err => { throw err; });
+        const verdict = { id: '12', pending: false, status: 'AC', link: '' };
+        provider.history.record(url, 'A', verdict);
+        provider.history.record('https://www.codechef.com/problems/FLOW001', 'B', verdict);
+        provider.showProblem([], { url }, false);
+        provider.resolveWebviewView(view.view);
+        const revision = view.view.webview.html.match(/data-revision="(\d+)"/)[1];
+        const request = { type: 'history_ready', revision, problemUrl: url };
+        await view.send(request);
+        assert.deepEqual(view.posted.at(-1), { type: 'history_summary', revision, task: url, count: 1 });
+        await view.send({ ...request, details: true });
+        assert.equal(view.posted.at(-1).entries.length, 2);
+        assert.ok(view.posted.at(-1).report);
+        await view.send({ ...request, workspace: true });
+        assert.equal(view.posted.at(-1).count, 2);
+        await view.send({ ...request, details: true });
+        provider.showProblem([], { url }, false);
+        provider.refreshHistory();
+        assert.equal(view.posted.at(-1).type, 'history_summary');
+    });
+});
 
 suite('LoopToAC preferences', () => {
     setup(resetVscode);

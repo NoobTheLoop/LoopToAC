@@ -7,7 +7,7 @@ import { StressPanel } from './stressPanel';
 import { isSolution, Language, languageOf } from './language';
 import { runSolution, RunOptions } from './runner';
 
-import { judge } from './judge';
+import { mismatch } from './judge';
 
 import { getHtml } from './ui/html';
 
@@ -66,6 +66,8 @@ async function resolveSolutionDocument(
 
 export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
     public history?: SubmissionHistory;
+    private historyDetails = false;
+    private workspaceHistory = false;
     public stressState?: vscode.Memento;
     private stress?: StressPanel;
     public compilerDiagnostics?: CompilerSettings['diagnostics'];
@@ -172,8 +174,19 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
             }
 
             // =========================
-            // SAMPLES UPDATED (add/delete - persist to session)
+            // Keep the original imported samples intact for Reset.
             // =========================
+            if (message.type === 'sample_edited') {
+                const { position, field, value } = message;
+                if (Number.isInteger(position) && position >= 0 && position < this._samples.length &&
+                    (field === 'input' || field === 'output') && typeof value === 'string') {
+                    const samples = this._samples.slice();
+                    samples[position] = { ...samples[position], [field]: value };
+                    this._samples = samples;
+                    onSamplesChanged?.(samples);
+                }
+                return;
+            }
             if (message.type === 'samples_updated' && Array.isArray(message.samples)) {
                 this._samples = message.samples;
                 if (onSamplesChanged) {
@@ -194,6 +207,8 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
                 return;
             }
             if (message.type === 'history_ready') {
+                this.historyDetails = message.details === true;
+                this.workspaceHistory = message.workspace === true;
                 this.refreshHistory();
                 return;
             }
@@ -433,11 +448,11 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
                         return;
                     }
 
-                    const ok = judge(message.expected, result.output);
+                    const reason = mismatch(message.expected, result.output);
 
                     reply({
                         type: 'result',
-                        ok,
+                        ok: !reason, mismatch: reason,
                         autoCollapse: configuration().get<boolean>('autoCollapsePassedTestCases', true),
                         actual: result.output,
                         cached: result.cached, durationMs: result.durationMs,
@@ -475,9 +490,20 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
     }
 
     public refreshHistory() {
+        if (!this._view) {
+            return;
+        }
         const task = normalizeTaskUrl(this._meta.url ?? '');
         const entries = this.history?.entries ?? [];
-        void this._view?.webview.postMessage({
+        if (!this.historyDetails) {
+            const count = !task || this.workspaceHistory ? entries.length :
+                entries.reduce((n, row) => n + Number(row.task === task), 0);
+            void this._view.webview.postMessage({
+                type: 'history_summary', revision: String(this.revision), task, count
+            });
+            return;
+        }
+        void this._view.webview.postMessage({
             type: 'history', revision: String(this.revision),
             task, entries: entries.map(row => ({ ...row, group: verdictGroup(row) })),
             report: submissionReport(entries, task)
@@ -512,6 +538,8 @@ export class TestcaseSidebarProvider implements vscode.WebviewViewProvider {
         }
         const title = this._meta.title?.trim() || (this._hasProblem ? 'Testcases' : 'LoopToAC');
         const url = this._meta.url?.trim() || '';
+        this.historyDetails = false;
+        this.workspaceHistory = false;
         this._view.webview.html = getHtml(this._samples, {
             title,
             url,

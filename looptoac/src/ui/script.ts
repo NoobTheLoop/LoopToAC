@@ -93,16 +93,53 @@ export const script = `
         return ['wa', 'tle', 'ole', 'ce', 're'].includes(status);
     }
 
+    // Card order changes only on add, delete and undo. During Run All, update
+    // the affected progress segment and totals without walking the whole list.
+    const cases = new Map();
+    let counts, openCount, runsDisabled;
+    function bucket(status) {
+        return status === 'ac' || status === 'cancelled' ? status : isFailure(status) ? 'fail' : 'pending';
+    }
+
+    function setOpen(card, open) {
+        const wasOpen = card.classList.contains('open');
+        openCount += Number(open) - Number(wasOpen);
+        card.classList.toggle('open', open);
+        const toggle = card.querySelector('.case-toggle');
+        const body = card.querySelector('.card-body');
+        toggle.setAttribute('aria-expanded', String(open));
+        if (!open && body.contains(document.activeElement)) toggle.focus({ preventScroll: true });
+        body.inert = !open;
+    }
+
+    function indexCases() {
+        cases.clear();
+        counts = { ac: 0, fail: 0, pending: 0, cancelled: 0 };
+        openCount = 0;
+        runsDisabled = undefined;
+        const fragment = document.createDocumentFragment();
+        for (const card of casesList.children) {
+            const segment = document.createElement('i');
+            segment.dataset.status = card.dataset.status;
+            counts[bucket(card.dataset.status)]++;
+            fragment.appendChild(segment);
+            const open = card.classList.contains('open');
+            if (open) openCount++;
+            setOpen(card, open);
+            cases.set(Number(card.dataset.index), { card, segment, position: cases.size });
+        }
+        segments.replaceChildren(fragment);
+    }
+
     function updateSummary() {
-        const cards = casesList.querySelectorAll('.card');
-        let ac = 0;
-        let fail = 0;
-        let pending = 0;
-        let cancelled = 0;
-        let openCount = 0;
-        segments.replaceChildren();
+        const { ac, fail, pending, cancelled } = counts;
+        const total = cases.size;
         const busy = stressRunning || batching || pendingRuns.size > 0;
         const runDisabled = busy || savingJudge || switchingLanguage;
+        if (runsDisabled !== runDisabled) {
+            runsDisabled = runDisabled;
+            for (const { card } of cases.values()) card.querySelector('.btn-run-case').disabled = runDisabled;
+        }
         stressControls(runDisabled);
         if (solutionLanguage) solutionLanguage.disabled = runDisabled;
         if (onlineJudgeBtn) {
@@ -110,92 +147,54 @@ export const script = `
             onlineJudgeBtn.setAttribute('aria-busy', String(savingJudge));
         }
 
-        cards.forEach((card) => {
-            const status = card.getAttribute('data-status') || 'waiting';
-            const segment = document.createElement('i');
-            segment.dataset.status = status;
-            segments.appendChild(segment);
-            const open = card.classList.contains('open');
-            const toggle = card.querySelector('.case-toggle');
-            const body = card.querySelector('.card-body');
-            toggle.setAttribute('aria-expanded', String(open));
-            if (!open && body.contains(document.activeElement)) toggle.focus({ preventScroll: true });
-            body.inert = !open;
-            card.querySelector('.btn-run-case').disabled = runDisabled;
-            card.querySelector('.btn-delete-case').disabled = status === 'running';
-            if (status === 'ac') {
-                ac++;
-            } else if (status === 'cancelled') {
-                cancelled++;
-            } else if (isFailure(status)) {
-                fail++;
-            } else {
-                pending++;
-            }
-            if (open) {
-                openCount++;
-            }
-        });
-
-        summaryTotalEl.textContent = String(cards.length);
+        summaryTotalEl.textContent = String(total);
         summaryAcEl.textContent = String(ac);
         summaryFailEl.textContent = String(fail);
         summaryPendingEl.textContent = String(pending);
         document.getElementById('summaryCancelled').hidden = cancelled === 0;
         document.getElementById('cancelledCount').textContent = String(cancelled);
 
-        if (cards.length === 0) {
-            emptyState.classList.add('visible');
-        } else {
-            emptyState.classList.remove('visible');
-        }
-
-        const expanded = openCount === cards.length;
+        emptyState.classList.toggle('visible', total === 0);
+        const expanded = openCount === total;
         toggleAllBtn.title = expanded ? 'Collapse all' : 'Expand all';
         toggleAllBtn.setAttribute('aria-label', toggleAllBtn.title);
         toggleAllBtn.classList.toggle('expanded', expanded);
-        document.getElementById('tools').hidden = !cards.length;
+        document.getElementById('tools').hidden = !total;
         limitBtn.disabled = busy;
-        runAllBtn.disabled = switchingLanguage || savingJudge || stopping || (!busy && !cards.length);
+        runAllBtn.disabled = switchingLanguage || savingJudge || stopping || (!busy && !total);
         runAllBtn.classList.toggle('stop', busy);
         runAllBtn.title = busy ? 'Stop execution (Ctrl+Alt+.)' : 'Run all test cases';
-        runAllBtn.innerHTML = stopping ? SPINNER_ICON + '<span>Stopping...</span>'
-            : busy ? STOP_ICON + '<span>Stop' + progress + '</span>' : PLAY_ICON + '<span>Run All</span>';
+        const label = stopping ? 'Stopping...' : busy ? 'Stop' + progress : 'Run All';
+        const icon = stopping ? SPINNER_ICON : busy ? STOP_ICON : PLAY_ICON;
+        if (runAllBtn.dataset.label !== label) {
+            runAllBtn.dataset.label = label;
+            runAllBtn.innerHTML = icon + '<span>' + label + '</span>';
+        }
 
-    }
-
-    function syncSamples() {
-        const cards = casesList.querySelectorAll('.card');
-        const snapshot = [];
-        cards.forEach((card) => {
-            const idx = card.getAttribute('data-index');
-            const inp = document.getElementById('input' + idx);
-            const exp = document.getElementById('expected' + idx);
-            snapshot.push({
-                input: inp ? inp.value : '',
-                output: exp ? exp.value : ''
-            });
-        });
-        send({ type: 'samples_updated', samples: snapshot });
     }
 
     function refreshNumbers() {
-        const cards = casesList.querySelectorAll('.card');
-        cards.forEach((card, pos) => {
-            const title = card.querySelector('.card-title');
-            if (title) {
-                title.textContent = 'Case ' + (pos + 1);
-            }
-        });
+        indexCases();
+        const samples = [];
+        for (const [index, {card, position}] of cases) {
+            card.querySelector('.card-title').textContent = 'Case ' + (position + 1);
+            samples.push({
+                input: document.getElementById('input' + index).value,
+                output: document.getElementById('expected' + index).value
+            });
+        }
         updateSummary();
-        syncSamples();
+        send({ type: 'samples_updated', samples });
     }
 
     function setCardState(index, opts) {
-        const card = casesList.querySelector('.card[data-index="' + index + '"]');
-        if (!card) {
-            return;
-        }
+        const entry = cases.get(index);
+        if (!entry) return;
+        const { card, segment } = entry;
+        counts[bucket(card.dataset.status)]--;
+        counts[bucket(opts.status)]++;
+        segment.dataset.status = opts.status;
+        card.querySelector('.btn-delete-case').disabled = Boolean(opts.running);
         const mini = document.getElementById('miniVerdict' + index);
         const verdictText = document.getElementById('verdictText' + index);
         const timeBadge = document.getElementById('timeBadge' + index);
@@ -226,7 +225,6 @@ export const script = `
             }
         }
         if (runBtn) {
-            runBtn.disabled = Boolean(opts.running);
             runBtn.innerHTML = opts.running ? SPINNER_ICON : PLAY_ICON;
         }
         if (errorBox && errorTitle && errorPre) {
@@ -239,12 +237,7 @@ export const script = `
                 errorBox.classList.remove('visible');
             }
         }
-        if (opts.open === true) {
-            card.classList.add('open');
-        } else if (opts.open === false) {
-            card.classList.remove('open');
-        }
-
+        if (opts.open !== undefined) setOpen(card, opts.open);
         updateSummary();
     }
 
@@ -392,20 +385,6 @@ export const script = `
         updateSummary();
     }
 
-    function difference(index, actual) {
-        const expected = document.getElementById('expected' + index)?.value || '';
-        const lines = text => text.split(/\\n/).map(line => line.trim().replace(/\\s+/g, ' ')).filter(Boolean);
-        const left = lines(expected);
-        const right = lines(actual);
-        if (!right.length) return 'No output received';
-        if (!left.length) return 'Expected empty output';
-        for (let i = 0; i < Math.max(left.length, right.length); i++) {
-            if (left[i] !== right[i]) {
-                return 'First mismatch on non-empty line ' + (i + 1);
-            }
-        }
-        return 'Output differs from expected';
-    }
 
     function copyText(text) {
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -486,12 +465,13 @@ export const script = `
     const historyAll = document.getElementById('historyAll');
     const historyEmpty = document.getElementById('historyEmpty');
     const contestHistory = document.getElementById('contestHistory');
-    const dateFormat = new Intl.DateTimeFormat(undefined, {
-        month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-    });
+    let dateFormat;
     let submissions = [];
     let currentTask = '';
     let workspaceScope = !document.body.dataset.problemUrl;
+    let renderedRows = [];
+    let renderedWorkspace;
+    const rowFields = ['link', 'id', 'task', 'name', 'language', 'recordedAt', 'pending', 'status', 'time', 'memory'];
 
     ${analyticsScript}
 
@@ -515,8 +495,16 @@ export const script = `
             ? 'No submissions for this problem yet.'
             : 'Submissions made with LoopToAC will appear here once the judge assigns an ID.';
         const focus = document.activeElement?.dataset.submission;
+        dateFormat ??= new Intl.DateTimeFormat(undefined, {
+            month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
         const fragment = document.createDocumentFragment();
-        for (const row of rows) {
+        for (const [index, row] of rows.entries()) {
+            // Progress updates usually affect just one submission. Keep the
+            // other buttons, including their keyboard focus and formatted dates.
+            const previous = renderedRows[index];
+            if (previous && renderedWorkspace === workspaceScope &&
+                rowFields.every(field => previous[field] === row[field])) continue;
             const button = document.getElementById('submissionRow').content.firstElementChild.cloneNode(true);
             const unknown = Boolean(notices[row.status]);
             const label = unknown ? 'Unconfirmed' : labels[row.status] || row.status;
@@ -536,17 +524,24 @@ export const script = `
             button.title = row.name + ' · ' + languageLabel(row.language) + ' · #' + row.id + ' · ' + label + ' · ' + stamp.toLocaleString() + ' · Open on ' + judge;
             button.setAttribute('aria-label', button.title);
             button.addEventListener('click', () => send({ type: 'open_url', url: row.link }));
-            fragment.appendChild(button);
+            const existing = historyList.children[index];
+            if (existing) existing.replaceWith(button);
+            else fragment.appendChild(button);
         }
-        historyList.replaceChildren(fragment);
-        if (focus) {
+        while (historyList.childElementCount > rows.length) historyList.lastElementChild.remove();
+        historyList.appendChild(fragment);
+        renderedRows = rows;
+        renderedWorkspace = workspaceScope;
+        if (focus && focus !== document.activeElement?.dataset.submission) {
             Array.from(historyList.children).find(el => el.dataset.submission === focus)?.focus({ preventScroll: true });
         }
     }
-    historyPanel.addEventListener('toggle', () => {
-        renderHistory();
-        if (historyPanel.open) send({ type: 'history_ready' });
-    });
+    function requestHistory() {
+        // A filtered count still needs the full report, even when collapsed.
+        const details = historyPanel.open || Boolean(filter) || period.value !== 'all';
+        send({ type: 'history_ready', details, workspace: workspaceScope });
+    }
+    historyPanel.addEventListener('toggle', requestHistory);
     contestHistory.addEventListener('click', () => {
         if (currentTask && contestHistory.dataset.url) send({ type: 'open_url', url: contestHistory.dataset.url });
     });
@@ -582,6 +577,14 @@ export const script = `
             if (message.runId === runId && (stressRunning || pendingRuns.size)) {
                 stopping = true;
                 updateSummary();
+            }
+            return;
+        }
+        if (message.type === 'history_summary') {
+            if (!historyPanel.open) {
+                currentTask = message.task;
+                historyPanel.hidden = !currentTask && !message.count;
+                document.getElementById('historyCount').textContent = message.count;
             }
             return;
         }
@@ -663,7 +666,7 @@ export const script = `
                 setCardState(index, {
                     status: 'wa',
                     badge: 'WA',
-                    verdict: difference(index, message.actual ?? ''),
+                    verdict: message.mismatch || 'Output differs from expected',
                     durationText: durationText,
                     running: false,
                     open: true
@@ -720,7 +723,7 @@ export const script = `
             pendingRuns.delete(index);
             if (!batching) stopping = false;
             resolver(message.type);
-            updateSummary();
+            if (!batching) updateSummary();
         }
     });
 
@@ -734,7 +737,11 @@ export const script = `
                 document.getElementById('actual' + index).value = '';
                 setCardState(index, { status: 'waiting', badge: 'Ready', verdict: '' });
             }
-            syncSamples();
+            const entry = cases.get(Number(card.dataset.index));
+            if (entry) send({
+                type: 'sample_edited', position: entry.position,
+                field: e.target.id.startsWith('input') ? 'input' : 'output', value: e.target.value
+            });
         }
     });
 
@@ -802,7 +809,7 @@ export const script = `
         if (header) {
             const card = header.closest('.card');
             if (card) {
-                card.classList.toggle('open');
+                setOpen(card, !card.classList.contains('open'));
                 updateSummary();
             }
         }
@@ -830,15 +837,8 @@ export const script = `
     }
     if (toggleAllBtn) {
         toggleAllBtn.addEventListener('click', () => {
-            const cards = Array.from(casesList.querySelectorAll('.card'));
-            const allOpen = cards.length > 0 && cards.every((c) => c.classList.contains('open'));
-            cards.forEach((c) => {
-                if (allOpen) {
-                    c.classList.remove('open');
-                } else {
-                    c.classList.add('open');
-                }
-            });
+            const expand = openCount !== cases.size;
+            for (const {card} of cases.values()) setOpen(card, expand);
             updateSummary();
         });
     }
@@ -851,10 +851,11 @@ export const script = `
         });
     }
 
+    indexCases();
     updateSummary();
     send({ type: 'timer_ready' });
     send({ type: 'stress_ready' });
-    send({ type: 'history_ready' });
+    requestHistory();
     if (document.body.dataset.problemUrl) send({ type: 'verdict_ready' });
 })();
 `;

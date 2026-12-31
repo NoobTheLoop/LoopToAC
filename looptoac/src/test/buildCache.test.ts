@@ -63,6 +63,18 @@ suite('C++ build cache', function () {
         assert.deepEqual(await run(), { cached: false, output: '1' });
     });
 
+    test('verifies dependencies beyond the first parallel batch', async () => {
+        const includes = Array.from({ length: 6 }, (_, i) => {
+            fs.writeFileSync(path.join(dir, i + '.h'), '#define EXTRA' + i + ' 2\n');
+            return '#include "' + i + '.h"\n';
+        });
+        fs.writeFileSync(source, includes.join('') + code.replace('VALUE', 'VALUE + EXTRA5'));
+        assert.equal((await run()).output, '3');
+        assert.equal((await run()).cached, true);
+        fs.writeFileSync(path.join(dir, '5.h'), '#define EXTRA5 3\n');
+        assert.deepEqual(await run(), { cached: false, output: '4' });
+    });
+
     test('replacing an executable briefly locked by Windows (antivirus, an exiting run) is retried', async () => {
         const locked = (code: string) => Object.assign(new Error(code), { code });
         let calls = 0;

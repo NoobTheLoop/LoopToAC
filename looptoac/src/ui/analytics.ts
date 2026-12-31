@@ -22,13 +22,14 @@ export const analyticsScript = `
         renderHistory();
     });
 
+    let activityDateFormat;
     function drawActivity(stats) {
         const bars = document.getElementById('activityBars');
         const maximum = Math.max(1, ...stats.activity.map(day => day.total));
         const date = new Date(stats.now);
-        const format = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+        activityDateFormat ??= new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
         date.setDate(date.getDate() - stats.activity.length + 1);
-        document.getElementById('activityStart').textContent = format.format(date);
+        document.getElementById('activityStart').textContent = activityDateFormat.format(date);
         document.getElementById('activityLabel').textContent = stats.activity.length + '-day activity';
         const count = stats.activity.reduce((sum, day) => sum + day.total, 0);
         document.getElementById('activityTotal').textContent = count + (count === 1 ? ' submission' : ' submissions');
@@ -37,7 +38,7 @@ export const analyticsScript = `
         for (const day of stats.activity) {
             const column = document.createElement('span');
             const bar = document.createElement('i');
-            column.title = format.format(date) + ' · ' + day.ac + ' AC / ' + day.total + ' total';
+            column.title = activityDateFormat.format(date) + ' · ' + day.ac + ' AC / ' + day.total + ' total';
             if (day.total) descriptions.push(column.title);
             bar.style.height = day.total ? Math.max(8, 100 * day.total / maximum) + '%' : '2px';
             if (day.total) {

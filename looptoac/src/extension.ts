@@ -13,7 +13,7 @@ import { guard, isSamples, jsonErrors, notFound, serve, serverConfig, ServerStat
 import { SubmissionHistory } from './history';
 import { createSolution, templateFile } from './solutionTemplate';
 import { isSolution, Language, languageOf, languages } from './language';
-import { problemName, ProblemSession, Sample, SessionStore } from './sessions';
+import { problemName, ProblemSession, sameSamples, Sample, SessionStore } from './sessions';
 import { taskInfo } from './platform';
 import { resolveLimit } from './timeLimit';
 import { configuration, settingChanged } from './settings';
@@ -80,6 +80,7 @@ export function activate(
     }
 
     const standalone = new Map<string, Sample[]>();
+    const opening = new Set<vscode.TextDocument>();
     let displayedFile: string | undefined;
     let displayedTask: string | undefined;
 
@@ -120,7 +121,7 @@ export function activate(
             return false;
         }
         const file = uri.fsPath;
-        if (displayedFile === file) {
+        if (displayedFile === file || opening.has(editor.document)) {
             return true;
         }
         const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
@@ -179,7 +180,7 @@ export function activate(
                 void vscode.window.showInformationMessage('Import this problem again, then reset its samples.');
                 return;
             }
-            const changed = JSON.stringify(session.samples) !== JSON.stringify(session.imported);
+            const changed = !sameSamples(session.samples, session.imported);
             if (changed && await vscode.window.showWarningMessage(
                 'Replace your ' + session.samples.length + ' test case(s) with the ' + session.imported.length
                     + ' imported sample(s)? Your edits will be lost.',
@@ -295,7 +296,7 @@ export function activate(
                 }
                 if (renamed) {
                     filename = stem + '.cpp';
-                    previous.filename = filename;
+                    sessions.renameFile(data.url, filename);
                 }
             }
         }
@@ -312,7 +313,14 @@ export function activate(
             await vscode.commands.executeCommand('looptoac.testcasesView.focus');
             options.selection = new vscode.Range(cursor.line, cursor.character, cursor.line, cursor.character);
         }
-        await vscode.window.showTextDocument(doc, options);
+        // The editor change event can fire before showTextDocument resolves.
+        // Render once with the imported samples, skipping a transient empty sidebar.
+        opening.add(doc);
+        try {
+            await vscode.window.showTextDocument(doc, options);
+        } finally {
+            opening.delete(doc);
+        }
 
         // Switching back should reopen the saved cases, without treating a switch as a fresh import.
         if (from && previous) {
