@@ -55,6 +55,43 @@ suite('Contest problem names', () => {
 });
 
 suite('Workspace sessions', () => {
+    test('file lookups follow edits, renames and new ambiguous links', async () => {
+        const store = new SessionStore(workspace(), fail);
+        store.open(url, 'A', 'A.cpp', original);
+        assert.equal(store.selectFile('root', 'root/A.cpp')?.samples, original);
+        store.updateSamples(url, custom);
+        assert.equal(store.selectFile('root', 'root/A.cpp')?.samples, custom);
+        store.renameFile(url, 'A2.cpp');
+        assert.equal(store.selectFile('root', 'root/A.cpp'), undefined);
+        assert.equal(store.selectFile('root', 'root/A2.cpp')?.samples, custom);
+        store.open(url + 'b', 'B', 'A2.cpp', original);
+        assert.equal(store.selectFile('root', 'root/A2.cpp'), undefined);
+        await store.flush();
+    });
+
+    test('queues only the latest snapshot behind a slow workspace write', async () => {
+        const state = workspace();
+        let release!: () => void;
+        const first = new Promise<void>(resolve => { release = resolve; });
+        let writes = 0;
+        const store = new SessionStore({ ...state, async update(key, value) {
+            if (++writes === 1) { await first; }
+            await state.update(key, value);
+        } }, fail);
+        store.open(url, 'A', 'A.cpp', original);
+        await Promise.resolve();
+        for (let i = 1; i <= 20; i++) {
+            store.updateLimit(url, 500 + i);
+        }
+        store.updateSamples(url, custom);
+        release();
+        await store.flush();
+        assert.equal(writes, 2);
+        const restored = new SessionStore(state, fail);
+        assert.equal(restored.current?.timeLimitMs, 520);
+        assert.deepEqual(restored.current?.samples, custom);
+    });
+
     test('restores C++ and Python files, cases and limits independently for the same task', async () => {
         const state = workspace();
         const store = new SessionStore(state, fail);

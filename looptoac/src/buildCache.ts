@@ -83,14 +83,27 @@ export async function withBuild<T>(cpp: string, execute: (exe: string, cached: b
     }
 }
 
+// Keep both the number of open streams and the number of pending PATH probes bounded.
+const ioBatch = 4;
+
+async function fileDigest(file: string, signal?: AbortSignal) {
+    const content = createHash('sha256');
+    for await (const chunk of createReadStream(file, { signal })) {
+        content.update(chunk);
+    }
+    return content.digest();
+}
+
 async function fingerprint(files: string[], signal?: AbortSignal) {
     const hash = createHash('sha256');
-    for (const file of files) {
-        const content = createHash('sha256');
-        for await (const chunk of createReadStream(file, { signal })) {
-            content.update(chunk);
+    for (let i = 0; i < files.length; i += ioBatch) {
+        // Preserve dependency order and finish all reads before a failed check
+        // can trigger a rebuild (an open executable may be locked on Windows).
+        const reads = files.slice(i, i + ioBatch).map(file => fileDigest(file, signal));
+        for (const result of await Promise.allSettled(reads)) {
+            if (result.status === 'rejected') { throw result.reason; }
+            hash.update(result.value);
         }
-        hash.update(content.digest());
     }
     return hash.digest('hex');
 }
@@ -116,10 +129,16 @@ async function findCompiler(configured: string, flags: string[]) {
         throw new Error('Compiler Path must be an absolute path or a compiler name on PATH.');
     }
     const dirs = absolute ? ['.'] : (process.env.PATH ?? '').split(path.delimiter).filter(Boolean);
-    for (const dir of dirs) {
-        const file = absolute ? name : path.resolve(dir.replace(/^"|"$/g, ''), name);
-        const stat = await fs.stat(file).catch(() => undefined);
-        if (stat?.isFile()) {
+    for (let i = 0; i < dirs.length; i += ioBatch) {
+        const probes = dirs.slice(i, i + ioBatch).map(async dir => {
+            const file = absolute ? name : path.resolve(dir.replace(/^"|"$/g, ''), name);
+            const stat = await fs.stat(file).catch(() => undefined);
+            return { file, stat };
+        });
+        // A faster response must never take precedence over an earlier PATH entry.
+        for (const probe of probes) {
+            const { file, stat } = await probe;
+            if (!stat?.isFile()) { continue; }
             const { CPATH, CPLUS_INCLUDE_PATH, LIBRARY_PATH, GCC_EXEC_PREFIX } = process.env;
             const id = JSON.stringify([file, stat.size, stat.mtimeMs, flags, CPATH, CPLUS_INCLUDE_PATH, LIBRARY_PATH, GCC_EXEC_PREFIX]);
             return { file, id };

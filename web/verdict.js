@@ -9,14 +9,16 @@ globalThis.loopToACVerdicts = (() => {
     const isCodeforces = contest => !contest.startsWith('/contests/');
     const text = el => (el?.textContent || '').replace(/\s+/g, ' ').trim();
 
-    function readRows(doc, contest) {
-        if (isCodeforces(contest)) return cf.readRows(doc, contest);
+    function readRows(doc, contest, pinnedId) {
+        if (isCodeforces(contest)) return cf.readRows(doc, contest, undefined, pinnedId);
         const rows = [];
         for (const row of doc.querySelectorAll('table tbody tr')) {
-            const links = [...row.querySelectorAll('a[href]')].map(a => new URL(a.getAttribute('href'), 'https://atcoder.jp').pathname);
+            const anchors = [...row.querySelectorAll('a[href]')];
+            if (pinnedId && !anchors.some(a => a.getAttribute('href').includes('/submissions/' + pinnedId))) continue;
+            const links = anchors.map(a => new URL(a.getAttribute('href'), 'https://atcoder.jp').pathname);
             const detail = links.find(p => p.startsWith(contest + '/submissions/') && /\/\d+$/.test(p));
             const task = links.find(p => p.startsWith(contest + '/tasks/'));
-            if (!detail || !task) continue;
+            if (!detail || !task || (pinnedId && !detail.endsWith('/' + pinnedId))) continue;
             const offset = Array.from(row.cells).findIndex(td => td.querySelector('a[href*="/tasks/"]')) - 1;
             if (offset < 0) continue;
             const cells = Array.from(row.cells, text).slice(offset);
@@ -157,7 +159,7 @@ globalThis.loopToACVerdicts = (() => {
         let errors = 0;
         while (Date.now() < job.until) {
             try {
-                let row = myPage ? select(readRows(document, job.contest), job) : undefined;
+                let row = myPage ? select(readRows(document, job.contest, job.id), job) : undefined;
                 if (Date.now() >= nextFetch && !finals.test(row?.status)) {
                     row = select(await list(job.contest), job) || row;
                     nextFetch = Date.now() + 8000;
