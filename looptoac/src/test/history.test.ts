@@ -21,10 +21,15 @@ suite('Submission history', () => {
         const history = new SubmissionHistory(db, fail);
         const archive = 'https://codeforces.com/problemset/problem/1234/B2';
         history.record(a, 'A', result);
+        const chef = 'https://www.codechef.com/problems/FLOW001';
+        history.record(chef, 'Add Two Numbers', { ...result, status: 'PARTIAL' });
         history.record(archive, 'B2. Demo', { ...result, status: 'WA', language: 'python' });
         await history.flush();
         const restored = new SubmissionHistory(db, fail);
-        assert.equal(restored.entries.length, 2);
+        assert.equal(restored.entries.length, 3);
+        assert.equal(restored.latest(chef)?.name, 'CC FLOW001');
+        assert.equal(restored.latest(chef)?.link, 'https://www.codechef.com/viewsolution/321');
+        assert.equal(restored.latest(chef)?.status, 'PARTIAL');
         assert.equal(restored.latest(a)?.status, 'AC');
         assert.equal(restored.latest(archive)?.name, 'CF 1234 B2');
         assert.equal(restored.latest('https://codeforces.com/contest/1234/problem/B2')?.link,

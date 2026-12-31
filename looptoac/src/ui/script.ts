@@ -441,7 +441,8 @@ export const script = `
     const notices = {
         update_browser: 'Update the LoopToAC browser extension to submit Python solutions.',
         unclaimed: 'Check that the browser extension is updated and you are signed in.',
-        blocked: 'Check the ' + site + ' form and your sign-in before trying again.',
+        blocked: site === 'CodeChef' ? 'Check your CodeChef sign-in, verification, and permission to submit in the editor.'
+            : 'Check the ' + site + ' form and your sign-in before trying again.',
         changed: 'The task, language or code was changed before Submit, so it was not tracked. Check My Submissions.',
         unknown: 'Check My Submissions before trying again.',
         cancelled: 'Tracking cancelled. Check My Submissions before submitting again.',
@@ -530,7 +531,8 @@ export const script = `
             const meta = [workspaceScope ? '#' + row.id : '', languageLabel(row.language), row.time, row.memory].filter(Boolean);
             if (row.pending || unknown || (!row.time && !row.memory)) meta.push(label);
             button.querySelector('.submission-meta').textContent = meta.join('  ·  ');
-            const judge = row.task.startsWith('https://codeforces.com/') ? 'Codeforces' : 'AtCoder';
+            const judge = row.task.startsWith('https://codeforces.com/') ? 'Codeforces'
+                : row.task.startsWith('https://www.codechef.com/') ? 'CodeChef' : 'AtCoder';
             button.title = row.name + ' · ' + languageLabel(row.language) + ' · #' + row.id + ' · ' + label + ' · ' + stamp.toLocaleString() + ' · Open on ' + judge;
             button.setAttribute('aria-label', button.title);
             button.addEventListener('click', () => send({ type: 'open_url', url: row.link }));

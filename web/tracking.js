@@ -17,12 +17,13 @@ function remove(job) {
     closeWhenIdle();
 }
 
-// Share one request among simultaneous tasks in the same contest.
-function results(contest) {
-    const cached = requests.get(contest);
+// CodeChef returns one problem's submissions. The other sites return the whole contest.
+function results(job) {
+    const key = job.chef ? job.url : job.contest;
+    const cached = requests.get(key);
     if (cached && Date.now() < cached.until) return cached.promise;
-    const promise = tracker.list(contest);
-    requests.set(contest, { promise, until: Date.now() + 3500 });
+    const promise = job.chef ? globalThis.companionCodechef.list(job.chef) : tracker.list(job.contest);
+    requests.set(key, { promise, until: Date.now() + 3500 });
     return promise;
 }
 
@@ -52,7 +53,7 @@ async function poll(job) {
             await publish(job, job.id ? 'timeout' : 'unknown');
             return;
         }
-        const rows = await results(job.contest);
+        const rows = await results(job);
         if (!current()) return; // The original tab delivered a fresher update.
         const row = tracker.select(rows, job);
         if (row && row.status !== job.status) {
@@ -85,7 +86,8 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     }
     const match = /^https:\/\/atcoder\.jp(\/contests\/[\w-]+)\/tasks\/[\w-]+$/.exec(url);
     const page = globalThis.companionCodeforces?.page(url);
-    if ((!match && !page?.task) || !Number.isSafeInteger(before) || !Number.isSafeInteger(sent) ||
+    const chef = globalThis.companionCodechef?.page(url);
+    if ((!match && !page?.task && chef?.route !== 'problems') || !Number.isSafeInteger(before) || !Number.isSafeInteger(sent) ||
         sent > Date.now() || sent + TRACK_WINDOW_MS <= Date.now() || (id && !/^\d{1,16}$/.test(id))) {
         respond(false);
         return;
@@ -94,7 +96,7 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     clearTimeout(idle);
     clearTimeout(old?.timer);
     const job = { token, url, id, status, before, sent, language: msg.language, until: sent + TRACK_WINDOW_MS,
-        contest: page?.contest ?? match[1], task: page?.task ?? new URL(url).pathname };
+        chef, contest: chef?.contest ?? page?.contest ?? match[1], task: page?.task ?? new URL(url).pathname };
     jobs.set(token, job);
     schedule(job, 4000);
     respond(true);

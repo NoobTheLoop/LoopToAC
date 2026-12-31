@@ -67,7 +67,7 @@ export class VerdictTracker {
     begin(url: string, code: string, language: Language = 'cpp') {
         const task = taskInfo(url);
         if (!task || !code.trim()) {
-            throw new Error('Open an AtCoder or Codeforces problem and add your solution first.');
+            throw new Error('Open an AtCoder, Codeforces or CodeChef problem and add your solution first.');
         }
         const key = task.url;
         if (this.latest.get(key)?.pending) {

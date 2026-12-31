@@ -52,7 +52,7 @@ export function problemName(url: string, title: string): string {
     if (!info) {
         throw new Error('Invalid problem URL');
     }
-    if (info.platform === 'Codeforces') {
+    if (info.platform !== 'AtCoder') {
         return info.contest + ' ' + info.index;
     }
     const { contest, index: task } = info;

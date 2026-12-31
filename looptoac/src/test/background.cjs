@@ -28,13 +28,15 @@ function setup(t, language = 'cpp', problem = url) {
     const sent = now;
     const bridge = async (address, options) => {
         if (address.startsWith('https://')) {
-            assert.equal(address, problem === url ? 'https://atcoder.jp' + contest + '/submissions/me'
+            const chef = problem.startsWith('https://www.codechef.com/');
+            assert.equal(address, chef ? 'https://www.codechef.com/api/problems/my-submissions/START100A/AIRINDEX'
+                : problem === url ? 'https://atcoder.jp' + contest + '/submissions/me'
                 : 'https://codeforces.com/contest/4/my?locale=en');
             assert.equal(options.body, undefined);
             reads.push(address);
             const rows = pages.shift();
             if (!rows) {throw new Error('offline');}
-            return { ok: true, url: address, text: async () => rows };
+            return { ok: true, url: address, text: async () => rows, json: async () => ({ submissions: rows }) };
         }
         assert.equal(address, 'http://localhost:10043/verdict');
         const data = JSON.parse(options.body);
@@ -64,6 +66,7 @@ function setup(t, language = 'cpp', problem = url) {
                 } }
             });
             vm.runInContext(script('codeforces.js'), context);
+            vm.runInContext(script('codechef.js'), context);
             vm.runInContext(script('verdict.js'), context);
             vm.runInContext(script('tracking.js'), context);
         } }
@@ -214,6 +217,55 @@ test('Codeforces imports work without a schedule', async () => {
         assert.equal(b.calls.at(-1).body.group, 'Practice contest');
         assert.equal(b.calls.at(-1).body.schedule, undefined);
     }
+});
+
+test('CodeChef toolbar imports use the sender and separate practice, contest and solution pages', async () => {
+    const b = importBridge();
+    const root = 'https://www.codechef.com';
+    const message = { type: 'companionImport', title: 'Add', url, samples: [{ input: '1 2', output: '3' }] };
+    for (const path of ['/problems/FLOW001', '/START100A/problems/AIRINDEX']) {
+        const sender = { url: root + path + '?tab=statement' };
+        assert.deepEqual(await b.send(message, sender), { ok: true });
+        assert.equal(b.calls.at(-1).body.url, root + path);
+        assert.equal(await b.send({ type: 'companionClaim', page: sender.url }, sender), 'ignored');
+    }
+    const schedule = { start: 1000, end: 2000 };
+    await b.send({ type: 'companionContest', schedule }, { url: root + '/START100A' });
+    assert.deepEqual(b.calls.at(-1).body, { url: root + '/START100A', schedule });
+    for (const page of [root + '.example/problems/TEST', root + '/status/TEST', root + '/viewsolution/123',
+        root + '/problems/../TEST', root + '/learn/course/python/LT/problems/TEST']) {
+        assert.equal(await b.send(message, { url: page }), 'ignored');
+    }
+    const sender = { url: root + '/viewsolution/456' };
+    const detail = { type: 'companionDetail', id: '456', task: '/problems/FLOW001', status: 'AC' };
+    assert.equal(await b.send({ ...detail, id: '457' }, sender), 'ignored');
+    assert.equal(await b.send(detail, sender), 'ok');
+    assert.equal(b.calls.at(-1).body.url, root + detail.task);
+    assert.equal(b.calls.length, 4);
+});
+
+test('CodeChef background tracking retries, ignores earlier IDs and pins one submission after tab closure', async t => {
+    const problem = 'https://www.codechef.com/START100A/problems/AIRINDEX';
+    const s = setup(t, 'python', problem);
+    const submission = (id, result_code, language = 'PYTH 3') => ({ id, language, result_code, time: '0.015', memory: '2048' });
+    assert.equal(await s.report('confirming'), 'tracking');
+    s.pages.push([submission(100, 1), submission(101, 1, 'CPP20')], null,
+        [submission(102, null)], [submission(103, 3), submission(102, '1')]);
+    for (let i = 0; i < 5; i++) { await s.tick(); }
+    assert.deepEqual(s.events.slice(2), ['confirming', 'Judging', 'AC']);
+    assert.deepEqual(s.tracker.get(problem), {
+        language: 'python', status: 'AC', id: '102', link: 'https://www.codechef.com/viewsolution/102',
+        pending: false, time: '15 ms', memory: '2048 KiB'
+    });
+    assert.ok(s.closed());
+});
+
+test('CodeChef does not guess when two new submissions match', async t => {
+    const s = setup(t, 'cpp', 'https://www.codechef.com/START100A/problems/AIRINDEX');
+    await s.report('confirming');
+    s.pages.push([{ id: 101, language: 'C++', result_code: 1 }, { id: 102, language: 'CPP20', result_code: 3 }]);
+    await s.tick();
+    assert.equal(s.events.at(-1), 'unknown');
 });
 
 test('Codeforces background tracking pins the correct language and ID after the tab closes', async t => {

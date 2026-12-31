@@ -116,7 +116,7 @@ export function getHtml(
     const emptyHeading = hasProblem ? 'No cases yet' : 'Start with a problem';
     const emptyBody = hasProblem
         ? 'Add an input and the output you expect.'
-        : 'Click the LoopToAC icon on an AtCoder or Codeforces problem, or add a case for a local C++ or Python file.';
+        : 'Click the LoopToAC icon on an AtCoder, Codeforces or CodeChef problem, or add a case for a local C++ or Python file.';
 
     return `<!DOCTYPE html>
 <html lang="en">

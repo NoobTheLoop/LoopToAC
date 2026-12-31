@@ -7,7 +7,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
-const fixtures = ['samples.html', 'codeforces.html', 'submit-form.html', 'sidebar-cpp.html', 'sidebar-python.html', 'sidebar-codeforces.html'];
+const fixtures = ['samples.html', 'codeforces.html', 'codechef.html', 'submit-form.html',
+    'sidebar-cpp.html', 'sidebar-python.html', 'sidebar-codeforces.html', 'sidebar-codechef.html'];
 
 function findBrowser() {
     if (process.env.CHROME_PATH) {
@@ -38,7 +39,8 @@ function run(browser, fixture) {
             // Exercise the actual rendered webview with a stand-in for the VS Code host.
             const { getHtml } = require('./out/ui/html');
             const language = fixture === 'sidebar-python.html' ? 'python' : 'cpp';
-            const url = fixture === 'sidebar-codeforces.html' ? 'https://codeforces.com/contest/4/problem/A' : undefined;
+            const url = fixture === 'sidebar-codeforces.html' ? 'https://codeforces.com/contest/4/problem/A'
+                : fixture === 'sidebar-codechef.html' ? 'https://www.codechef.com/problems/FLOW001' : undefined;
             const samples = Array.from({ length: 3 }, () => ({ input: '2', output: '4' }));
             const checks = fs.readFileSync(path.join(__dirname, 'src', 'test', 'sidebar.js'), 'utf8');
             page = path.join(profile, fixture);

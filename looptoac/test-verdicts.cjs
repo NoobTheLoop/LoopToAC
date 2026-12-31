@@ -214,6 +214,79 @@ async function run() {
         assert.equal(tracker.get(problem).link, cf + '/submission/456');
         assert.equal(saved, undefined);
         console.log('Codeforces submit, navigation and verdict handoff passed');
+
+        // CodeChef is an SPA. Use the manifest's real scripts and the worker
+        // without offscreen support to exercise the in-tab fallback.
+        const chef = 'https://www.codechef.com';
+        const chefTask = chef + '/problems/FLOW001';
+        const chefScripts = manifest.content_scripts.find(item => item.matches.includes(chef + '/submit/*'));
+        const runChef = async () => {
+            for (const file of chefScripts.js) await vm.runInContext(script(file), context);
+        };
+        const chefCode = 'print(123)';
+        const phases = [];
+        let mode = 'normal', reads = 0;
+        context.window.removeEventListener = () => {};
+        context.setTimeout = (fn, delay) => { assert.equal(delay, mode === 'fast' ? 1500 : 4000); fn(); };
+        context.chrome.runtime.sendMessage = data => new Promise(resolve => {
+            if (data.type === 'companionVerdict') assert.equal(data.code, undefined);
+            const sender = { id: 'local', url: context.location.href, documentId: 'doc', tab: { id: 12 } };
+            assert.equal(onMessage(data, sender, response => {
+                if (mode === 'fast' && data.status === 'confirming') resolve('tracking');
+                else resolve(response);
+            }), true);
+        });
+        worker.chrome.scripting = { async executeScript({ target, world, args }) {
+            assert.equal(world, 'MAIN');
+            assert.equal(target.documentIds[0], 'doc');
+            assert.equal(target.tabId, 12);
+            assert.equal(args[0], context.location.href);
+            assert.equal(args[1], 'python');
+            assert.equal(args[2], chefCode);
+            phases.push(args[3]);
+            if (mode === 'cancel') tracker.cancel(chefTask);
+            return [{ result: args[3] === 'prepare' ? 'prepared' : 'clicked' }];
+        } };
+        context.fetch = async (address, options) => {
+            assert.equal(options.credentials, 'include');
+            if (address === chef + '/api/contests/PRACTICE/problems/FLOW001') {
+                return { ok: true, url: address, json: async () => ({
+                    status: 'success', problem_code: 'FLOW001', is_verified: true, disableCopyPaste: mode === 'restricted'
+                }) };
+            }
+            assert.equal(address, chef + '/api/problems/my-submissions/PRACTICE/FLOW001');
+            const submissions = [{ id: 300, language: 'PYTH 3', result_code: 3 }];
+            if (reads++) submissions.push({ id: 301, language: 'PYTH 3', result_code: mode === 'normal' && reads === 2 ? 0 : 1 });
+            return { ok: mode !== 'loggedOut', url: address, json: async () => ({ submissions }) };
+        };
+        doc.querySelectorAll = () => [{ href: chef + '/viewsolution/301' }];
+        for (mode of ['normal', 'fast', 'cancel', 'restricted', 'loggedOut']) {
+            reads = 0;
+            phases.length = 0;
+            const attempt = tracker.begin(chefTask, chefCode, 'python');
+            context.location = new URL(attempt.page);
+            await runChef();
+            const success = mode === 'normal' || mode === 'fast';
+            assert.deepEqual(phases, success ? ['prepare', 'submit'] : mode === 'cancel' ? ['prepare'] : []);
+            const result = tracker.get(chefTask);
+            assert.equal(result.status, success ? 'AC' : mode === 'cancel' ? 'cancelled' : 'blocked');
+            if (mode === 'fast') assert.equal(reads, 2);
+            if (mode === 'normal') {
+                assert.equal(result.link, chef + '/viewsolution/301');
+                assert.deepEqual(events.slice(-4), ['submitting', 'confirming', 'Judging', 'AC']);
+            }
+        }
+        mode = 'normal';
+        const late = tracker.begin(chefTask, chefCode, 'python');
+        tracker.claim(late.token, late.page, true);
+        tracker.report({ token: late.token, url: chefTask, id: '301', status: 'Judging' });
+        tracker.stop(late.token, 'timeout');
+        context.location = new URL(chef + '/viewsolution/301');
+        doc.querySelectorAll = () => [{ href: chefTask }];
+        reads = 2;
+        await runChef();
+        assert.equal(tracker.get(chefTask).status, 'AC');
+        console.log('CodeChef submit, cancellation, restrictions, tab polling and recovery passed');
         console.log('C++ and Python submission checks passed');
         console.log('Browser handoff, row selection, progress, final verdict and fresh-tab recovery passed');
     } finally {

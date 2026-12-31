@@ -35,6 +35,9 @@ suite('Contest timer', () => {
         assert.equal(contestId('https://codeforces.com/contest/1234/problems?locale=en'), 'CF 1234');
         assert.equal(contestId('https://codeforces.com/problemset/problem/1234/A'), 'CF 1234');
         assert.equal(contestId('https://codeforces.com/contest/1234/my'), undefined);
+        assert.equal(contestId('https://www.codechef.com/START100A/'), 'CC START100A');
+        assert.equal(contestId('https://www.codechef.com/START100A/problems/AIRINDEX'), 'CC START100A');
+        assert.equal(contestId('https://www.codechef.com/problems/AIRINDEX'), undefined);
         assert.ok(isSchedule(timer));
         for (const s of [null, { start, end: start }, { start, end: Infinity }, { start: '1', end }]) {
             assert.ok(!isSchedule(s));

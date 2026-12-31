@@ -1,4 +1,4 @@
-import { codeforcesContest, taskInfo } from './platform';
+import { codechefContest, codeforcesContest, taskInfo } from './platform';
 
 export interface Schedule {
     start: number;
@@ -10,6 +10,10 @@ export interface Practice extends Schedule {
 }
 
 export function contestId(url: string) {
+    if (url.startsWith('https://www.codechef.com/')) {
+        const contest = taskInfo(url)?.contest ?? codechefContest(url.replace(/[?#].*$/, '').replace(/\/$/, ''));
+        return contest === 'CC' ? undefined : contest;
+    }
     if (url.startsWith('https://codeforces.com/')) {
         const overview = url.replace(/[?#].*$/, '').replace(/\/(?:problems\/?)?$/, '');
         return taskInfo(url)?.contest ?? codeforcesContest(overview);

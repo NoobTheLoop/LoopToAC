@@ -1,5 +1,10 @@
 # LoopToAC changelog
 
+## 0.4.0 (unreleased)
+
+- Added CodeChef practice and contest imports with samples, time limits, contest schedules and separate solution files.
+- Browser companion 1.6.0 supports C++ and Python submissions in the CodeChef editor, automatic verdict updates and links to official results. Reload the browser companion and allow access to www.codechef.com.
+
 ## 0.3.2
 
 - Renamed the VS Code and browser extensions to **LoopToAC — Your CP Companion**. The VS Code package and settings now use `looptoac`.
