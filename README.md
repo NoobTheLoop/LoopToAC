@@ -34,7 +34,7 @@ In **VS Code → Extensions → … → Install from VSIX…**, select the downl
 1. Open `brave://extensions` or `chrome://extensions` in your default browser.
 2. Enable **Developer mode** and click **Load unpacked**.
 3. Select the extracted `web` folder containing `manifest.json`. If you updated the folder already loaded, click **Reload**. Allow site access for the judges you use.
-4. Pin **LoopToAC** to the toolbar and sign in to [AtCoder](https://atcoder.jp/), [Codeforces](https://codeforces.com/) or [CodeChef](https://www.codechef.com/) in your default browser.
+4. Pin **LoopToAC** to the toolbar and sign in to [AtCoder](https://atcoder.jp/), [Codeforces](https://codeforces.com/), [CodeChef](https://www.codechef.com/) or [CSES](https://cses.fi/login) in your default browser.
 
 ### 4. Configure your language
 

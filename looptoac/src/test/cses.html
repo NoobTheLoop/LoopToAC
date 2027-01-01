@@ -1,0 +1,129 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'">
+<pre></pre>
+<script src="../../../web/cses.js"></script>
+<script src="../../../web/verdict.js"></script>
+<script src="../../../web/cses_listener.js"></script>
+<script>
+const cses = globalThis.companionCses;
+const base = cses.origin + '/problemset/';
+const url = base + 'task/1068/';
+const hash = '#companion-00000000-0000-0000-0000-000000000000';
+const log = document.querySelector('pre');
+const check = (name, ok) => { log.textContent += name + (ok ? ' PASS\n' : ' FAIL\n'); };
+const parse = html => new DOMParser().parseFromString(html, 'text/html');
+const result = (status, verdict, language = 'C++ (C++20)') => '<div class="content"><table class="summary-table narrow">' +
+    '<tr><td>Task:</td><td><a href="/problemset/task/1068">Weird Algorithm</a></td></tr>' +
+    '<tr><td>Language:</td><td>' + language + '</td></tr><tr><td>Status:</td><td>' + status + '</td></tr>' +
+    '<tr><td>Result:</td><td><span>' + verdict + '</span></td></tr></table>' +
+    '<table class="narrow closeable"><tr><td>#1</td><td>ACCEPTED</td><td>0.00 s</td></tr>' +
+    '<tr><td>#2</td><td>ACCEPTED</td><td>0.05 s</td></tr></table></div>';
+const receipt = id => '<script>poll("/ajax/get_status.php?entry=' + id + '")<\/script>';
+function formPage() {
+    const doc = parse('<form action="https://cses.fi/course/send.php" method="post" enctype="multipart/form-data">' +
+        '<input name="task" type="hidden" value="1068"><input type="hidden" name="csrf_token" value="test">' +
+        '<input name="file" type="file"><select name="lang"><option>?</option><option>C++</option><option>Python3</option></select>' +
+        '<select name="option"></select><input type="submit" value="Submit"></form>' +
+        '<a href="https://cses.fi/problemset/result/99/">Old result</a>');
+    const lang = doc.querySelector('[name=lang]');
+    lang.addEventListener('change', () => {
+        doc.querySelector('[name=option]').innerHTML = lang.value === 'C++'
+            ? '<option>C++11</option><option>C++20</option>' : '<option>PyPy3</option><option>CPython3</option>';
+    });
+    return doc;
+}
+async function run(options = {}) {
+    const language = options.language || 'cpp';
+    const code = language === 'cpp' ? 'int main() {}\n' : 'print("sample ✓")\n';
+    const doc = options.doc || formPage();
+    const posted = [], messages = [];
+    const current = { href: base + 'submit/1068/' + hash, hash, replace(target) { this.target = target; } };
+    globalThis.chrome.runtime = { sendMessage: async message => {
+        messages.push(message);
+        if (message.type === 'companionClaim') return { type: 'submit', url, language, code };
+        if (message.status === 'submitting') {
+            options.change?.(doc);
+            return options.cancel ? 'expired' : 'ok';
+        }
+        return message.status === 'WJ' && !options.foreground ? 'tracking' : 'ok';
+    }};
+    globalThis.fetch = async (address, request) => {
+        if (request.method !== 'POST') return { ok: true, url: address, text: async () => result('READY', 'ACCEPTED') };
+        posted.push({ address, request });
+        if (options.close) window.dispatchEvent(new Event('pagehide'));
+        if (options.offline) throw new Error('interrupted after upload');
+        return { ok: true, url: options.redirect || address, text: async () => options.html ?? receipt('102') };
+    };
+    await cses.listen(doc, current);
+    return { messages, posted, current, code, last: messages.at(-1)?.status };
+}
+(async () => {
+    const problem = cses.problem(parse('<div class="title-block"><h1>Two Sets</h1></div><div class="content">' +
+        '<ul class="task-constraints"><li><b>Time limit:</b> 1.50 s</li></ul><div class="md">' +
+        '<h1>Example 1</h1><p>Input:</p><pre>7\n</pre><p>Output:</p><pre>YES\n1 2 4 7\n</pre>' +
+        '<pre>explanation</pre><h1>Example 2</h1><p>Input:</p><pre>6\n</pre><p>Output:</p><pre>NO\n</pre></div></div>'));
+    check('imports title and fractional time limit', problem.title === 'Two Sets' && problem.timeLimitMs === 1500);
+    check('pairs samples and ignores explanations', JSON.stringify(problem.samples) === JSON.stringify([
+        { input: '7', output: 'YES\n1 2 4 7' }, { input: '6', output: 'NO' }]));
+    check('limits routes to the CSES Problem Set', !cses.page('https://cses.fi.example/problemset/task/1068/') &&
+        !cses.page(base + 'task/1068/extra') && cses.page(url + '#example').task === '/problemset/task/1068/');
+    for (const [language, lang, version, suffix] of [['cpp', 'C++', 'C++20', 'cpp'], ['python', 'Python3', 'CPython3', 'py']]) {
+        const r = await run({ language, redirect: language === 'cpp' ? base + 'result/102/' : undefined });
+        const post = r.posted[0], data = post?.request.body, file = data?.get('file');
+        check(language + ' sends a single same-origin form with hidden fields', r.posted.length === 1 &&
+            post.address === cses.upload && post.request.mode === 'same-origin' && data.get('task') === '1068' &&
+            data.get('csrf_token') === 'test' && data.get('lang') === lang && data.get('option') === version);
+        check(language + ' preserves all source bytes in one file', file instanceof File && file.name === 'solution.' + suffix &&
+            data.getAll('file').length === 1 && await file.text() === r.code);
+        check(language + ' pins exact receipt and opens result', r.messages[0].supportsPython && r.messages[1].status === 'submitting' &&
+            r.last === 'WJ' && r.messages.at(-1).id === '102' && r.current.target === base + 'result/102/' &&
+            r.messages.every(m => !m.code));
+    }
+    const manual = await run({ change: doc => doc.querySelector('[name=option]').value = 'C++11' });
+    check('stops when the compiler changes', !manual.posted.length && manual.last === 'changed');
+    const cancelled = await run({ cancel: true });
+    check('respects VS Code cancellation', !cancelled.posted.length);
+    const left = await run({ change: () => window.dispatchEvent(new Event('pagehide')) });
+    check('closing the form before upload stops submission', !left.posted.length && left.last === 'changed');
+    const closed = await run({ close: true, offline: true });
+    check('closing during upload signals uncertainty immediately', closed.posted.length === 1 && closed.messages[2].status === 'unknown');
+    const signedOut = await run({ doc: parse('<a href="/login">Login</a>') });
+    check('signed-out form does not upload', !signedOut.posted.length && signedOut.last === 'blocked');
+    for (const [name, change] of [
+        ['wrong task', doc => doc.querySelector('[name=task]').value = '1092'],
+        ['wrong endpoint', doc => doc.forms[0].action = 'https://example.org/course/send.php'],
+        ['disabled submit', doc => doc.querySelector('[type=submit]').disabled = true]
+    ]) {
+        const doc = formPage();
+        change(doc);
+        const r = await run({ doc });
+        check('stops before upload for ' + name, !r.posted.length && r.last === 'blocked');
+    }
+    for (const [name, options] of [
+        ['network interruption', { offline: true }], ['ambiguous receipt', { html: receipt('102') + receipt('103') }],
+        ['old result', { redirect: base + 'result/99/' }], ['unrelated redirect', { redirect: 'https://example.org/problemset/result/102/' }]
+    ]) {
+        const r = await run(options);
+        check('never resends after ' + name, r.posted.length === 1 && r.last === 'unknown' && !r.current.target);
+    }
+    const foreground = await run({ foreground: true });
+    check('polls without offscreen support', foreground.posted.length === 1 && foreground.last === 'AC');
+    const read = (state, verdict) => cses.summary(parse(result(state, verdict)), '102');
+    check('pending and testing do not inherit individual test verdicts', read('PENDING', '').status === 'WJ' &&
+        read('TESTING 80%', 'ACCEPTED').status === 'Judging');
+    check('compile error in the status field', read('COMPILE ERROR', '').status === 'CE');
+    check('unknown result stays unresolved', !read('READY', 'NEW STATUS'));
+    for (const [label, status] of [['ACCEPTED', 'AC'], ['TIME LIMIT EXCEEDED', 'TLE'], ['OUTPUT LIMIT EXCEEDED', 'OLE'],
+        ['RUNTIME ERROR', 'RE'], ['MEMORY LIMIT EXCEEDED', 'MLE'], ['WRONG ANSWER', 'WA']]) {
+        const row = read('READY', label);
+        check('summary ' + label, row.status === status && row.time === '50 ms' && row.task === '/problemset/task/1068/');
+    }
+    let detail;
+    globalThis.chrome.runtime.sendMessage = async message => { detail = message; };
+    await cses.listen(parse(result('READY', 'ACCEPTED', 'Python3 (CPython3)')), new URL(base + 'result/102/'));
+    check('opening the result reconciles a Python submission', detail?.type === 'companionDetail' && detail.id === '102' &&
+        detail.language === 'python' && detail.status === 'AC');
+    log.textContent += 'DONE';
+})().catch(error => { log.textContent += error.stack + ' FAIL'; });
+</script>

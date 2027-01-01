@@ -1,5 +1,9 @@
 # LoopToAC changelog
 
+## Unreleased
+
+- Import CSES Problem Set examples and time limits, submit C++20 or CPython 3 solutions from VS Code, and follow the official verdict in the sidebar and submission history.
+
 ## 0.4.1
 
 - Switch between saved problems faster. Opening an imported solution now renders the sidebar once.

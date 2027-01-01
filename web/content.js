@@ -37,6 +37,17 @@
     }
 
     async function sendProblemToVSCode() {
+        if (location.origin === 'https://cses.fi') {
+            try {
+                const cses = globalThis.companionCses;
+                if (cses.page(location.href)?.route !== 'task') throw new Error('Open a CSES Problem Set task first.');
+                const result = await chrome.runtime.sendMessage({ type: 'companionImport', ...cses.problem(document) });
+                if (!result?.ok) throw new Error(result?.error || 'Reload the browser extension.');
+            } catch (error) {
+                alert('LoopToAC: ' + error.message);
+            }
+            return;
+        }
         if (location.origin === 'https://www.codechef.com') {
             try {
                 const chef = globalThis.companionCodechef;

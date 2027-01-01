@@ -147,11 +147,13 @@ window.addEventListener('load', async () => {
         byId('history').open = false;
         await settle();
         check('closing history restores count requests', historyRequests.at(-1)?.details === false);
-        if (task.startsWith('https://codeforces.com/') || task.startsWith('https://www.codechef.com/')) {
+        const cses = task.startsWith('https://cses.fi/');
+        if (cses || task.startsWith('https://codeforces.com/') || task.startsWith('https://www.codechef.com/')) {
             const chef = task.startsWith('https://www.codechef.com/');
-            const site = chef ? 'CodeChef' : 'Codeforces';
-            const link = chef ? 'https://www.codechef.com/viewsolution/456' : 'https://codeforces.com/contest/4/submission/456';
-            const verdict = { language: 'cpp', link, id: '456', pending: true, status: chef ? 'Judging' : 'Pretests passed' };
+            const site = cses ? 'CSES' : chef ? 'CodeChef' : 'Codeforces';
+            const link = cses ? 'https://cses.fi/problemset/result/456/'
+                : chef ? 'https://www.codechef.com/viewsolution/456' : 'https://codeforces.com/contest/4/submission/456';
+            const verdict = { language: 'cpp', link, id: '456', pending: true, status: chef || cses ? 'Judging' : 'Pretests passed' };
             emit({ type: 'verdict', verdict });
             check('pending verdict keeps Submit disabled', byId('submitBtn').disabled && byId('official').dataset.tone === 'pending' &&
                 byId('officialStatus').textContent === verdict.status);
@@ -163,7 +165,8 @@ window.addEventListener('load', async () => {
             byId('officialLink').click();
             byId('contestHistory').click();
             check('all links target the correct judge', links.length === 3 && links[0] === task && links[1] === link &&
-                links[2] === (chef ? task + '?tab=submissions' : 'https://codeforces.com/contest/4/my'));
+                links[2] === (cses ? 'https://cses.fi/problemset/view/1068/'
+                    : chef ? task + '?tab=submissions' : 'https://codeforces.com/contest/4/my'));
         }
         log.textContent += 'DONE';
     } catch (error) {

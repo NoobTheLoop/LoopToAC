@@ -219,6 +219,56 @@ suite('Extension activation and local server', function () {
         assert.equal(saved?.pending, false);
     });
 
+    test('CSES imports both languages, claims once and reconciles only the assigned result', async () => {
+        const base = 'https://cses.fi/problemset/';
+        const url = base + 'task/1068/';
+        const view = fakeView();
+        testcaseSidebar.resolveWebviewView(view.view);
+        vscode.workspace.openTextDocument = async (file: string) =>
+            fakeDocument('file', file, fs.readFileSync(file, 'utf8'));
+        const action = (type: string, args = {}) => view.send({
+            type, ...args, revision: view.view.webview.html.match(/data-revision="(\d+)"/)[1], problemUrl: url
+        });
+        const body = { url: base + 'task/1068#example', title: 'Weird Algorithm', group: 'CSES Problem Set',
+            samples: [sample('3', '3 10 5 16 8 4 2 1')], timeLimitMs: 1000 };
+        assert.equal((await send('POST', '/', { body })).status, 200);
+        assert.match(view.view.webview.html, /data-site="CSES"/);
+        assert.ok(view.view.webview.html.includes('data-url="' + base + 'view/1068/"'));
+        assert.match(view.view.webview.html, /data-ms="1000"/);
+        assert.ok(fs.existsSync(path.join(app.dir, 'CSES 1068.cpp')));
+        await action('switch_language', { language: 'python' });
+        const file = path.join(app.dir, 'CSES 1068.py');
+        assert.match(fs.readFileSync(file, 'utf8'), /def solve/);
+        const code = 'print(input())';
+        fs.writeFileSync(file, code);
+        let page = '';
+        vscode.env.openExternal = async (uri: any) => { page = uri.toString(); return true; };
+        await action('submit');
+        assert.match(page, /^https:\/\/cses\.fi\/problemset\/submit\/1068\/#companion-[\da-f-]{36}$/);
+        const token = page.split('#companion-')[1];
+        const claim = (link: string) => send('POST', '/claim', { body: { token, url: link, supportsPython: true } });
+        assert.equal((await claim(page.replace('1068/', '1069/'))).body.type, 'none');
+        assert.deepEqual((await claim(page)).body, { type: 'submit', code, url, language: 'python' });
+        assert.equal((await claim(page)).body.type, 'none');
+        assert.equal((await send('POST', '/verdict', { body: { token, url, id: '123', status: 'WJ' } })).status, 204);
+        const detail = (id: string) => send('POST', '/verdict/detail', { body: { url, id, status: 'WA', time: '20 ms' } });
+        assert.equal((await detail('122')).status, 409);
+        assert.equal((await detail('123')).status, 204);
+        const saved = testcaseSidebar.history?.latest(url);
+        assert.equal(saved?.link, base + 'result/123/');
+        assert.equal(saved?.status, 'WA');
+        assert.equal(saved?.language, 'python');
+        assert.equal(saved?.pending, false);
+    });
+
+    test('CSES task imports reject results, courses, invalid IDs and unrelated sites', async () => {
+        for (const url of ['https://cses.fi.example/problemset/task/1068/', 'http://cses.fi/problemset/task/1068/',
+            'https://cses.fi/course/task/1068/', 'https://cses.fi/problemset/result/1068/',
+            'https://cses.fi/problemset/task/0/', 'https://cses.fi/problemset/task/1068/extra']) {
+            assert.equal((await send('POST', '/', { body: { url, samples: [] } })).status, 400);
+        }
+    });
+
     test('CodeChef practice and contest submissions keep separate source files and official verdicts', async () => {
         const practice = 'https://www.codechef.com/problems/AIRINDEX';
         const url = 'https://www.codechef.com/START100A/problems/AIRINDEX';

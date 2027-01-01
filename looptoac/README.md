@@ -1,6 +1,6 @@
 # LoopToAC — Your CP Companion
 
-Bring an **AtCoder**, **Codeforces** or **CodeChef** problem into VS Code, run its samples in **C++ or Python 3**, and follow the official verdict from the same sidebar.
+Bring an **AtCoder**, **Codeforces**, **CodeChef** or **CSES** problem into VS Code, run its samples in **C++ or Python 3**, and follow the official verdict from the same sidebar.
 
 **[Download the browser companion from GitHub](https://github.com/NoobTheLoop/LoopToAC/releases/download/v0.4.1/looptoac-web-1.6.1.zip)** · [Setup guide](#get-started) · [Report an issue](https://github.com/NoobTheLoop/LoopToAC/issues)
 
@@ -17,7 +17,15 @@ The browser companion handles imports and submissions. For local testing alone, 
 3. **Try [Codeforces 4A · Watermelon](https://codeforces.com/problemset/problem/4/A).** Click the LoopToAC toolbar icon on the problem page. VS Code opens `CF 4 A.cpp` with the sample and time limit in the sidebar. Prefer Python? Select **Python 3** below **Run All** to open `CF 4 A.py`.
 4. **Write your solution and select Run All.** Add a case with input `2` and expected output `NO`. It catches solutions that check only whether the weight is even.
 
-Use browser companion **1.6.1** with this version. If you update the same folder, click **Reload** on the browser extension card, grant site access for the judges you use and refresh open problem tabs.
+If you update the same folder, click **Reload** on the browser extension card, grant site access for the judges you use and refresh open problem tabs.
+
+### CSES Problem Set
+
+For this preview, build the VS Code extension and load the `web` folder from the same checkout. The published **1.6.1** browser ZIP predates CSES support. Allow site access to `cses.fi` and [sign in](https://cses.fi/login) in your default browser.
+
+Open [Weird Algorithm](https://cses.fi/problemset/task/1068/) and click LoopToAC to import the samples and time limit. Write your solution in `CSES 1068.cpp` or `CSES 1068.py`. **Submit** uploads the current solution as a file using C++20 or CPython 3. Keep the tab open until the submission number appears. LoopToAC follows that result in the background and saves the verdict in **Submissions**.
+
+If the upload is interrupted and no number appears, check **Your submissions** on the CSES task before trying again. LoopToAC never retries an upload automatically. Only standard Problem Set tasks are supported.
 
 ### CodeChef
 

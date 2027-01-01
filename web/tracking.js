@@ -20,8 +20,9 @@ function remove(job) {
     closeWhenIdle();
 }
 
-// CodeChef returns one problem's submissions. The other sites return the whole contest.
+// CSES gives us an exact result ID. Never infer it from a list of submissions.
 function results(job) {
+    if (job.cses) return globalThis.companionCses.results(job.id);
     const key = job.listKey;
     const cached = requests.get(key);
     if (cached && (cached.pending || Date.now() < cached.until)) return cached.promise;
@@ -95,7 +96,9 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     const match = /^https:\/\/atcoder\.jp(\/contests\/[\w-]+)\/tasks\/[\w-]+$/.exec(url);
     const page = globalThis.companionCodeforces?.page(url);
     const chef = globalThis.companionCodechef?.page(url);
-    if ((!match && !page?.task && chef?.route !== 'problems') || !Number.isSafeInteger(before) || !Number.isSafeInteger(sent) ||
+    const cses = globalThis.companionCses?.page(url);
+    const pinnedCses = cses?.route === 'task' && id && url === globalThis.companionCses.origin + cses.task;
+    if ((!match && !page?.task && chef?.route !== 'problems' && !pinnedCses) || !Number.isSafeInteger(before) || !Number.isSafeInteger(sent) ||
         sent > Date.now() || sent + TRACK_WINDOW_MS <= Date.now() || (id && !/^\d{1,16}$/.test(id))) {
         respond(false);
         return;
@@ -104,8 +107,8 @@ chrome.runtime.onMessage.addListener((msg, sender, respond) => {
     clearTimeout(idle);
     clearTimeout(old?.timer);
     const job = { token, url, id, status, before, sent, language: msg.language, until: sent + TRACK_WINDOW_MS,
-        chef, contest: chef?.contest ?? page?.contest ?? match[1], task: page?.task ?? new URL(url).pathname };
-    job.listKey = chef ? url : job.contest;
+        chef, cses, contest: chef?.contest ?? page?.contest ?? match?.[1], task: page?.task ?? new URL(url).pathname };
+    job.listKey = chef || cses ? url : job.contest;
     jobs.set(token, job);
     schedule(job, 4000);
     respond(true);

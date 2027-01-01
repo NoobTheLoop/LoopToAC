@@ -23,7 +23,7 @@ function makeEntry(task: string, name: string, recordedAt: number, verdict: Verd
     return {
         task: info.url, name, recordedAt, status, pending, id, time, memory,
         language: verdict.language === 'python' ? 'python' : 'cpp',
-        link: info.detail + id
+        link: info.detail(id)
     };
 }
 
