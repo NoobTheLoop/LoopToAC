@@ -66,11 +66,19 @@
     }
   ],
   "icons": {
-    "16": "image/round-add-button.png",
-    "48": "image/round-add-button.png",
-    "128": "image/round-add-button.png"
+    "16": "image/pixel-cat-16.png",
+    "32": "image/pixel-cat-32.png",
+    "48": "image/pixel-cat-48.png",
+    "128": "image/pixel-cat-128.png"
   },
   "action": {
+    "default_icon": {
+      "16": "image/pixel-cat-16.png",
+      "20": "image/pixel-cat-20.png",
+      "24": "image/pixel-cat-24.png",
+      "32": "image/pixel-cat-32.png",
+      "48": "image/pixel-cat-48.png"
+    },
     "default_title": "LoopToAC — Import from AtCoder, Codeforces, CodeChef or CSES"
   },
   "web_accessible_resources": [
