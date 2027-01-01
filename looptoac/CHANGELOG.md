@@ -1,8 +1,9 @@
 # LoopToAC changelog
 
-## Unreleased
+## 0.5.0
 
 - Import CSES Problem Set examples and time limits, submit C++20 or CPython 3 solutions from VS Code, and follow the official verdict in the sidebar and submission history.
+- Update the browser companion to 1.7.0 and allow access to cses.fi. An interrupted upload is never resent automatically.
 
 ## 0.4.1
 
