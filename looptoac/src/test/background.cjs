@@ -29,7 +29,8 @@ function setup(t, language = 'cpp', problem = url) {
     const bridge = async (address, options) => {
         if (address.startsWith('https://')) {
             const chef = problem.startsWith('https://www.codechef.com/');
-            assert.equal(address, chef ? 'https://www.codechef.com/api/problems/my-submissions/START100A/AIRINDEX'
+            assert.equal(address, problem.startsWith('https://cses.fi/') ? 'https://cses.fi/problemset/result/102/'
+                : chef ? 'https://www.codechef.com/api/problems/my-submissions/START100A/AIRINDEX'
                 : problem === url ? 'https://atcoder.jp' + contest + '/submissions/me'
                 : 'https://codeforces.com/contest/4/my?locale=en');
             assert.equal(options.body, undefined);
@@ -62,11 +63,13 @@ function setup(t, language = 'cpp', problem = url) {
                 window: { close() { closed = true; } },
                 chrome: { runtime: { id: 'local', onMessage: { addListener(fn) { receive = fn; } } } },
                 DOMParser: class { parseFromString(rows) {
+                    if (rows.querySelectorAll) {return rows;}
                     return { querySelectorAll: () => rows, querySelector: s => s.includes('thead') };
                 } }
             });
             vm.runInContext(script('codeforces.js'), context);
             vm.runInContext(script('codechef.js'), context);
+            vm.runInContext(script('cses.js'), context);
             vm.runInContext(script('verdict.js'), context);
             vm.runInContext(script('tracking.js'), context);
         } }
@@ -250,6 +253,59 @@ test('Codeforces imports work without a schedule', async () => {
         assert.equal(b.calls.at(-1).body.group, 'Practice contest');
         assert.equal(b.calls.at(-1).body.schedule, undefined);
     }
+});
+
+test('CSES worker derives the task from the tab and restricts claims and result messages', async () => {
+    const b = importBridge();
+    const base = 'https://cses.fi/problemset/';
+    const task = '/problemset/task/1068/';
+    const message = { type: 'companionImport', title: 'Weird Algorithm', url, samples: [], timeLimitMs: 1000 };
+    const sender = { url: base + 'task/1068#example' };
+    assert.deepEqual(await b.send(message, sender), { ok: true });
+    assert.deepEqual(b.calls[0].body, { url: base + 'task/1068/', title: message.title, group: 'CSES Problem Set',
+        samples: [], timeLimitMs: 1000 });
+    for (const url of ['https://cses.fi.example/problemset/task/1068/', base + 'result/102/', base + 'submit/1068/']) {
+        assert.equal(await b.send(message, { url }), 'ignored');
+    }
+    const page = base + 'submit/1068/';
+    assert.equal(await b.send({ type: 'companionClaim', page }, sender), 'ignored');
+    assert.equal(await b.send({ type: 'companionClaim', page }, { url: base + 'submit/1092/' }), 'ignored');
+    assert.equal(await b.send({ type: 'companionVerdict', url: base + 'task/1092/' }, { url: page }), 'ignored');
+    const result = { url: base + 'result/102/' };
+    const detail = { type: 'companionDetail', id: '102', status: 'AC', task };
+    assert.equal(await b.send({ ...detail, id: '103' }, result), 'ignored');
+    assert.equal(await b.send({ ...detail, task: '/problemset/submit/1068/' }, result), 'ignored');
+    assert.equal(await b.send(detail, result), 'ok');
+    assert.equal(b.calls.length, 2);
+    assert.equal(b.calls[1].address, 'http://localhost:10043/verdict/detail');
+    assert.equal(b.calls[1].body.url, base + 'task/1068/');
+});
+
+test('CSES background tracking requires a receipt and verifies the task and language after tab closure', async t => {
+    const problem = 'https://cses.fi/problemset/task/1068/';
+    const s = setup(t, 'python', problem);
+    assert.equal(await s.report('confirming'), 'ok');
+    assert.equal(await s.report('WJ', '102'), 'tracking');
+    const result = (status, number = 1068, lang = 'Python3 (CPython3)') => ({
+        querySelectorAll(selector) {
+            if (!selector.includes('summary-table')) {return [];}
+            return [['Task:', 'Demo'], ['Language:', lang], ['Status:', status], ['Result:', 'ACCEPTED']]
+                .map(pair => ({ cells: pair.map(textContent => ({
+                    textContent, querySelector: () => ({ getAttribute: () => '/problemset/task/' + number + '/' })
+                })) }));
+        }
+    });
+    s.pages.push(null, result('READY', 1092), result('READY', 1068, 'C++ (C++20)'), result('TESTING 50%'), result('READY'));
+    for (let i = 0; i < 3; i++) {await s.tick();}
+    assert.equal(s.events.at(-1), 'WJ');
+    await s.tick();
+    assert.equal(s.events.at(-1), 'Judging');
+    await s.tick();
+    assert.equal(s.events.at(-1), 'AC');
+    assert.equal(s.tracker.get(problem).link, 'https://cses.fi/problemset/result/102/');
+    assert.equal(s.reads.length, 5);
+    await s.tick();
+    assert.equal(s.closed(), true);
 });
 
 test('CodeChef toolbar imports use the sender and separate practice, contest and solution pages', async () => {

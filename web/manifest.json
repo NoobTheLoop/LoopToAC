@@ -3,7 +3,7 @@
   "name": "LoopToAC — Your CP Companion",
   "short_name": "LoopToAC",
   "version": "1.6.1",
-  "description": "Import AtCoder, Codeforces and CodeChef problems into VS Code, submit solutions and follow verdicts.",
+  "description": "Import AtCoder, Codeforces, CodeChef and CSES problems into VS Code, submit solutions and follow verdicts.",
   "permissions": [
     "activeTab",
     "scripting",
@@ -13,12 +13,21 @@
     "https://atcoder.jp/*",
     "https://codeforces.com/*",
     "https://www.codechef.com/*",
+    "https://cses.fi/*",
     "http://localhost:10043/*"
   ],
   "background": {
     "service_worker": "background.js"
   },
   "content_scripts": [
+    {
+      "matches": [
+        "https://cses.fi/problemset/submit/*",
+        "https://cses.fi/problemset/result/*"
+      ],
+      "js": ["cses.js", "verdict.js", "cses_listener.js"],
+      "run_at": "document_idle"
+    },
     {
       "matches": [
         "https://www.codechef.com/submit/*",
@@ -62,7 +71,7 @@
     "128": "image/round-add-button.png"
   },
   "action": {
-    "default_title": "LoopToAC — Import from AtCoder, Codeforces or CodeChef"
+    "default_title": "LoopToAC — Import from AtCoder, Codeforces, CodeChef or CSES"
   },
   "web_accessible_resources": [
     {

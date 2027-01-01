@@ -21,7 +21,18 @@ export function taskInfo(raw: string) {
         return {
             platform: 'AtCoder' as const, url, contest: at[1], index: at[2],
             submit: base + '/submit?taskScreenName=' + at[2],
-            mine: base + '/submissions/me', detail: base + '/submissions/'
+            mine: base + '/submissions/me', detail: (id: string) => base + '/submissions/' + id
+        };
+    }
+
+    const cses = /^https:\/\/cses\.fi\/problemset\/task\/([1-9]\d{0,9})$/.exec(url);
+    if (cses) {
+        const base = 'https://cses.fi/problemset/';
+        const index = cses[1];
+        return {
+            platform: 'CSES' as const, url: url + '/', contest: 'CSES', index,
+            submit: base + 'submit/' + index + '/', mine: base + 'view/' + index + '/',
+            detail: (id: string) => base + 'result/' + id + '/'
         };
     }
 
@@ -34,7 +45,7 @@ export function taskInfo(raw: string) {
         return {
             platform: 'CodeChef' as const, url, contest, index,
             submit: base + '/submit/' + index, mine: url + '?tab=submissions',
-            detail: 'https://www.codechef.com/viewsolution/'
+            detail: (id: string) => 'https://www.codechef.com/viewsolution/' + id
         };
     }
 
@@ -49,6 +60,6 @@ export function taskInfo(raw: string) {
     const index = cf[2].toUpperCase();
     return {
         platform: 'Codeforces' as const, url: base + '/problem/' + index, contest, index,
-        submit: base + '/submit', mine: base + '/my', detail: base + '/submission/'
+        submit: base + '/submit', mine: base + '/my', detail: (id: string) => base + '/submission/' + id
     };
 }

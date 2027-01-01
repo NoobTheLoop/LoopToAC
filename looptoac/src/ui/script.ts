@@ -420,10 +420,12 @@ export const script = `
     const notices = {
         update_browser: 'Update the LoopToAC browser extension to submit Python solutions.',
         unclaimed: 'Check that the browser extension is updated and you are signed in.',
-        blocked: site === 'CodeChef' ? 'Check your CodeChef sign-in, verification, and permission to submit in the editor.'
+        blocked: site === 'CSES' ? 'Sign in to CSES and check that the task accepts file uploads in your language.'
+            : site === 'CodeChef' ? 'Check your CodeChef sign-in, verification, and permission to submit in the editor.'
             : 'Check the ' + site + ' form and your sign-in before trying again.',
-        changed: 'The task, language or code was changed before Submit, so it was not tracked. Check My Submissions.',
-        unknown: 'Check My Submissions before trying again.',
+        changed: site === 'CSES' ? 'The CSES form changed or closed before upload. LoopToAC did not send your file.'
+            : 'The task, language or code was changed before Submit, so it was not tracked. Check My Submissions.',
+        unknown: site === 'CSES' ? 'Check your CSES results before trying again.' : 'Check My Submissions before trying again.',
         cancelled: 'Tracking cancelled. Check My Submissions before submitting again.',
         timeout: 'Tracking stopped. Check ' + site + ' for the latest result.'
     };
@@ -520,7 +522,8 @@ export const script = `
             if (row.pending || unknown || (!row.time && !row.memory)) meta.push(label);
             button.querySelector('.submission-meta').textContent = meta.join('  ·  ');
             const judge = row.task.startsWith('https://codeforces.com/') ? 'Codeforces'
-                : row.task.startsWith('https://www.codechef.com/') ? 'CodeChef' : 'AtCoder';
+                : row.task.startsWith('https://www.codechef.com/') ? 'CodeChef'
+                : row.task.startsWith('https://cses.fi/') ? 'CSES' : 'AtCoder';
             button.title = row.name + ' · ' + languageLabel(row.language) + ' · #' + row.id + ' · ' + label + ' · ' + stamp.toLocaleString() + ' · Open on ' + judge;
             button.setAttribute('aria-label', button.title);
             button.addEventListener('click', () => send({ type: 'open_url', url: row.link }));
