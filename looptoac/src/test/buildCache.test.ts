@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { clearBuildCache, dependencies, replaceFile, withBuild } from '../buildCache';
+import { runSolution } from '../runner';
 
 suite('C++ build cache', function () {
     this.timeout(30000);
@@ -19,8 +20,8 @@ suite('C++ build cache', function () {
         fs.writeFileSync(header, '#define VALUE 1\n');
         fs.writeFileSync(source, code);
     });
-    teardown(() => {
-        clearBuildCache();
+    teardown(async () => {
+        await clearBuildCache();
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
@@ -38,7 +39,56 @@ suite('C++ build cache', function () {
     test('uses one compilation for concurrent runs and supports manual clearing', async () => {
         const results = await Promise.all([run(), run()]);
         assert.deepEqual(results, [{ cached: false, output: '1' }, { cached: true, output: '1' }]);
-        clearBuildCache();
+        await clearBuildCache();
+        assert.equal((await run()).cached, false);
+    });
+
+    test('keeps binaries out of the source folder and preserves relative file access', async () => {
+        const sibling = source.replace(/\.cpp$/, '.exe');
+        fs.writeFileSync(sibling, 'user executable');
+        fs.writeFileSync(path.join(dir, 'input.txt'), '42');
+        fs.writeFileSync(source, [
+            '#include <cstdio>',
+            'int main() {',
+            '    if (!freopen("input.txt", "r", stdin)) return 1;',
+            '    int x; if (scanf("%d", &x) != 1) return 2;',
+            '    printf("%d", x);',
+            '}'
+        ].join('\n'));
+        const before = fs.readdirSync(dir);
+        const result: any = await runSolution(source, '');
+        assert.equal(result.output, '42', result.error);
+        const exe = await withBuild(source, async file => file);
+        assert.equal(path.dirname(path.dirname(exe)), os.tmpdir());
+        assert.deepEqual(fs.readdirSync(dir), before);
+        await clearBuildCache();
+        assert.equal(fs.existsSync(path.dirname(exe)), false);
+        assert.equal(fs.readFileSync(sibling, 'utf8'), 'user executable');
+    });
+
+    test('keeps same-named solutions in separate folders independent', async () => {
+        const other = path.join(dir, 'other', path.basename(source));
+        fs.mkdirSync(path.dirname(other));
+        fs.writeFileSync(other, '#include <cstdio>\nint main(){puts("2");}');
+        const [first, second] = await Promise.all([
+            withBuild(source, async exe => exe), withBuild(other, async exe => exe)
+        ]);
+        assert.notEqual(first, second);
+        assert.equal(execFileSync(first, { encoding: 'utf8' }), '1');
+        assert.equal(execFileSync(second, { encoding: 'utf8' }).trim(), '2');
+        assert.deepEqual(fs.readdirSync(path.dirname(other)), [path.basename(other)]);
+        assert.equal((await run()).cached, true);
+    });
+
+    test('clearing the cache waits for an active run to release its binary', async () => {
+        const { folder, cleanup } = await withBuild(source, async exe => {
+            const cleanup = clearBuildCache();
+            await new Promise(resolve => setImmediate(resolve));
+            assert.equal(execFileSync(exe, { encoding: 'utf8' }), '1');
+            return { folder: path.dirname(exe), cleanup };
+        });
+        await cleanup;
+        assert.equal(fs.existsSync(folder), false);
         assert.equal((await run()).cached, false);
     });
 
@@ -50,16 +100,18 @@ suite('C++ build cache', function () {
         assert.deepEqual(await run(), { cached: false, output: '3' });
         fs.writeFileSync(source, '#error broken');
         await assert.rejects(run(), /broken/);
+        assert.deepEqual(fs.readdirSync(dir).sort(), [path.basename(source), path.basename(header)].sort());
         fs.writeFileSync(source, code);
         assert.deepEqual(await run(), { cached: false, output: '2' });
     });
 
     test('rebuilds missing and modified executables', async () => {
-        const exe = source.replace(/\.cpp$/, '.exe');
-        await run();
+        const exe = await withBuild(source, async file => file);
         fs.unlinkSync(exe);
-        assert.equal((await run()).cached, false);
-        fs.appendFileSync(exe, 'changed');
+        await withBuild(source, async (file, cached) => {
+            assert.equal(cached, false);
+            fs.appendFileSync(file, 'changed');
+        });
         assert.deepEqual(await run(), { cached: false, output: '1' });
     });
 
