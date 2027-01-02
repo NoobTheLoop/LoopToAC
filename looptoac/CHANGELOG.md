@@ -1,9 +1,9 @@
 # LoopToAC changelog
 
-## Unreleased
+## 0.5.1
 
 - C++ runs and stress tests now keep executables in a temporary folder. Clearing the build cache or closing the VS Code window removes those builds. Existing executables beside your solutions stay untouched.
-- The browser companion reports its version to VS Code during imports and submission handoffs. LoopToAC checks GitHub for newer browser ZIPs and offers a download when an update is available.
+- Browser companion 1.7.1 reports its version to VS Code during imports and submission handoffs. LoopToAC checks GitHub for newer browser ZIPs and offers a download when an update is available.
 - Use **LoopToAC: Check for Browser Extension Updates** for a manual check. Automatic checks can be disabled in Settings.
 
 ## 0.5.0
