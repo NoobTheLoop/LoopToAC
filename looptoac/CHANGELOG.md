@@ -1,5 +1,10 @@
 # LoopToAC changelog
 
+## Unreleased
+
+- The browser companion reports its version to VS Code during imports and submission handoffs. LoopToAC checks GitHub for newer browser ZIPs and offers a download when an update is available.
+- Use **LoopToAC: Check for Browser Extension Updates** for a manual check. Automatic checks can be disabled in Settings.
+
 ## 0.5.0
 
 - Import CSES Problem Set examples and time limits, submit C++20 or CPython 3 solutions from VS Code, and follow the official verdict in the sidebar and submission history.
