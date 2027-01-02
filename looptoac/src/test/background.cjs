@@ -6,6 +6,7 @@ const vm = require('node:vm');
 const { VerdictTracker } = require('../../out/verdicts');
 const script = file => fs.readFileSync(path.join(__dirname, '../../../web', file), 'utf8');
 function worker(options) {
+    options.chrome.runtime.getManifest = () => JSON.parse(script('manifest.json'));
     const context = vm.createContext({ ...options, importScripts: file => vm.runInContext(script(file), context) });
     vm.runInContext(script('background.js'), context);
 }
@@ -204,7 +205,7 @@ function importBridge(reply = () => ({ ok: true, status: 200, json: async () => 
         chrome, URL, AbortSignal,
         fetch: async (address, options) => {
             calls.push({ address, body: options.body ? JSON.parse(options.body) : undefined });
-            return reply(address);
+            return reply(address, options);
         }
     });
     const send = (message, sender) => new Promise(resolve => {
@@ -377,6 +378,21 @@ test('Codeforces background tracking pins the correct language and ID after the 
     assert.deepEqual(s.events.slice(2), ['confirming', 'Judging', 'Pretests passed', 'AC']);
     assert.equal(s.tracker.get(problem).link, 'https://codeforces.com/contest/4/submission/101');
     assert.equal(s.tracker.get(problem).pending, false);
+});
+
+test('the worker reports its own version on imports, contest imports and submission claims', async () => {
+    const versions = [];
+    const b = importBridge((address, options) => {
+        versions.push(options.headers['X-LoopToAC-Browser-Version']);
+        return { ok: true, json: async () => ({ type: 'none' }) };
+    });
+    const page = 'https://atcoder.jp' + contest;
+    await b.send({ type: 'companionImport', browserVersion: '999.0.0', samples: [] }, { url });
+    await b.send({ type: 'companionContest', schedule: { start: 1, end: 2 } }, { url: page });
+    const submit = page + '/submit';
+    await b.send({ type: 'companionClaim', page: submit, token: 'test' }, { url: submit });
+    assert.deepEqual(versions, Array(3).fill(JSON.parse(script('manifest.json')).version));
+    assert.equal(b.calls[0].body.browserVersion, undefined);
 });
 
 test('imports go through the worker to fixed endpoints, with the sender page as the URL', async () => {

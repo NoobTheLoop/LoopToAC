@@ -17,6 +17,7 @@ import { problemName, ProblemSession, sameSamples, Sample, SessionStore } from '
 import { taskInfo } from './platform';
 import { resolveLimit } from './timeLimit';
 import { configuration, settingChanged } from './settings';
+import { BrowserUpdates } from './browserUpdates';
 
 const fs = require('fs');
 
@@ -341,6 +342,32 @@ export function activate(
     const app =
         express();
 
+    const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 80);
+    const address = 'localhost:' + serverConfig.port;
+    const checkUpdates = 'looptoac.checkBrowserUpdates';
+    let serverState: ServerState = 'waiting';
+    const updates = new BrowserUpdates(context.globalState, () => showState(serverState));
+    function showState(state: ServerState) {
+        serverState = state;
+        if (state === 'listening') {
+            status.text = (updates.available ? '$(cloud-download)' : '$(plug)') + ' LoopToAC';
+            status.tooltip = 'LoopToAC is listening on ' + address + ' for the browser extension.\n' + updates.tooltip;
+            status.command = checkUpdates;
+        } else {
+            status.text = '$(debug-disconnect) LoopToAC';
+            status.tooltip = 'Another VS Code window is using ' + address + ', so imports go there. '
+                + 'This window takes over when that one closes.';
+            status.command = undefined;
+        }
+        status.show();
+    }
+    context.subscriptions.push(status, updates,
+        vscode.commands.registerCommand(checkUpdates, () => updates.check()),
+        vscode.workspace.onDidChangeConfiguration(event => {
+            if (settingChanged(event, 'autoCheckBrowserUpdates')) { showState(serverState); }
+        })
+    );
+
     app.use(guard);
 
     app.use(express.json({ limit: '10mb' }));
@@ -369,6 +396,7 @@ export function activate(
         timer.follow(url, schedule, true);
         await timer.flush();
         res.json({ success: true });
+        updates.connected(req.get('X-LoopToAC-Browser-Version'));
         void vscode.commands.executeCommand('looptoac.testcasesView.focus');
     });
 
@@ -377,6 +405,7 @@ export function activate(
         const job = typeof token === 'string' && typeof url === 'string'
             ? tracker.claim(token, url, req.body.supportsPython === true) : undefined;
         res.set('Cache-Control', 'no-store').json(job ?? { type: 'none' });
+        if (job) { updates.connected(req.get('X-LoopToAC-Browser-Version')); }
     });
 
     app.post('/verdict', (req, res) => {
@@ -462,6 +491,7 @@ export function activate(
 
                     success:true
                 });
+                updates.connected(req.get('X-LoopToAC-Browser-Version'));
             }
             catch(err:any){
 
@@ -481,17 +511,7 @@ export function activate(
     app.use(notFound);
     app.use(jsonErrors);
 
-    const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 80);
-    const address = 'localhost:' + serverConfig.port;
-    const showState = (state: ServerState) => {
-        status.text = state === 'listening' ? '$(plug) LoopToAC' : '$(debug-disconnect) LoopToAC';
-        status.tooltip = state === 'listening'
-            ? 'LoopToAC is listening on ' + address + ' for the browser extension.'
-            : 'Another VS Code window is using ' + address + ', so imports go there. '
-                + 'This window takes over when that one closes.';
-        status.show();
-    };
-    context.subscriptions.push(status, serve(app, showState));
+    context.subscriptions.push(serve(app, showState));
 }
 
 export async function deactivate() {

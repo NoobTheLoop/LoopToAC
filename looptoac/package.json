@@ -78,6 +78,11 @@
           "group": "navigation@1"
         },
         {
+          "command": "looptoac.checkBrowserUpdates",
+          "when": "view == looptoac.testcasesView",
+          "group": "updates@1"
+        },
+        {
           "command": "looptoac.selectBuildPreset",
           "when": "view == looptoac.testcasesView",
           "group": "build@0"
@@ -156,6 +161,11 @@
         "icon": "$(gear)"
       },
       {
+        "command": "looptoac.checkBrowserUpdates",
+        "category": "LoopToAC",
+        "title": "Check for Browser Extension Updates"
+      },
+      {
         "command": "looptoac.resetSamples",
         "category": "LoopToAC",
         "title": "Reset Imported Samples"
@@ -189,6 +199,12 @@
     "configuration": {
       "title": "LoopToAC",
       "properties": {
+        "looptoac.autoCheckBrowserUpdates": {
+          "type": "boolean",
+          "scope": "application",
+          "default": true,
+          "description": "Check GitHub for browser companion updates after imports or submission handoffs, at most once a day. The check sends no solution, problem or account data."
+        },
         "looptoac.defaultLanguage": {
           "order": 0,
           "type": "string",

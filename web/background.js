@@ -5,6 +5,11 @@ importScripts('codechef_editor.js');
 const cf = globalThis.companionCodeforces;
 const chef = globalThis.companionCodechef;
 const cses = globalThis.companionCses;
+// The worker owns this value. Never accept a version or download URL from a page.
+const bridgeHeaders = {
+    'Content-Type': 'application/json',
+    'X-LoopToAC-Browser-Version': chrome.runtime.getManifest().version
+};
 
 // MV3 workers have no DOM and can be suspended. Keep bounded polling and
 // DOMParser in an extension document independent of the originating tab.
@@ -46,7 +51,7 @@ async function relayVerdict(base, message) {
 async function sendToVSCode(base, endpoint, body) {
     try {
         const res = await fetch(base + endpoint, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            method: 'POST', headers: bridgeHeaders,
             body: JSON.stringify(body), signal: AbortSignal.timeout(15000)
         });
         if (res.ok) return { ok: true };
@@ -141,7 +146,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         if (message.page?.split('#')[0] !== sender.url.split('#')[0] || (cfPage && cfPage.route !== 'submit') ||
             (chefPage && chefPage.route !== 'submit') || (csesPage && csesPage.route !== 'submit')) return;
         fetch(base + 'claim', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            method: 'POST', headers: bridgeHeaders,
             body: JSON.stringify({ token: message.token, url: message.page, supportsPython: message.supportsPython === true }),
             signal: AbortSignal.timeout(8000)
         })

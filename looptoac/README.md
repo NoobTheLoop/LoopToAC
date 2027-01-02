@@ -19,6 +19,14 @@ The browser companion handles imports and submissions. For local testing alone, 
 
 If you update the same folder, click **Reload** on the browser extension card, grant site access for the judges you use and refresh open problem tabs.
 
+### Check for browser updates
+
+After you import a problem or contest, or hand off a solution for submission, VS Code checks the latest public GitHub release for a browser ZIP. Automatic checks run at most once every 24 hours. The check sends no source code, problem URLs or account details to GitHub. Turn off **LoopToAC → Auto Check Browser Updates** in VS Code Settings to use manual checks only.
+
+When a newer companion is available, LoopToAC shows a download icon in the status bar and offers **Download ZIP** or **View Release** once per version. Click the LoopToAC status bar item or run **LoopToAC: Check for Browser Extension Updates** to check again. Extract the ZIP into the browser extension folder, reload the extension in Brave or Chrome, and import another problem to confirm the update.
+
+The check uses the last browser to connect to this VS Code window. Browser companions before **1.7.1** cannot report their version. In that case, compare the version shown in the browser's Extensions page with the latest release.
+
 ### CSES Problem Set
 
 CSES requires browser companion **1.7.0** or later. After updating, reload the extension and refresh any open CSES tabs. Allow site access to `cses.fi` and [sign in](https://cses.fi/login) in your default browser.

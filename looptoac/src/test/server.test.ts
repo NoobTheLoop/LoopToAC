@@ -19,8 +19,9 @@ serverConfig.retryMs = 50;
 interface Reply { status: number; headers: http.IncomingHttpHeaders; body: any }
 
 function send(method: string, pathname: string,
-    options: { body?: unknown; raw?: string; origin?: string | null; host?: string } = {}): Promise<Reply> {
+    options: { body?: unknown; raw?: string; origin?: string | null; host?: string; browserVersion?: string } = {}): Promise<Reply> {
     const headers: Record<string, string> = { Host: options.host ?? 'localhost:' + port };
+    if (options.browserVersion) { headers['X-LoopToAC-Browser-Version'] = options.browserVersion; }
     if (options.origin !== null) {
         headers.Origin = options.origin ?? ORIGIN;
     }
@@ -100,6 +101,7 @@ suite('Extension activation and local server', function () {
     let app: ReturnType<typeof start>;
     setup(async () => {
         resetVscode();
+        settings.autoCheckBrowserUpdates = false;
         app = start();
         await waitFor(listening, 'the server listens');
     });
@@ -112,6 +114,46 @@ suite('Extension activation and local server', function () {
         }
         assert.ok(views.has(manifest.contributes.views['looptoac-sidebar'][0].id));
         await waitFor(() => statusItems.some(i => /listening/i.test(String(i.tooltip))), 'the status bar shows the server');
+    });
+
+    test('browser update checks are private, nonblocking and limited to successful handoffs', async () => {
+        const requests: { url: string; options?: RequestInit }[] = [];
+        const original = globalThis.fetch;
+        let finish!: (response: Response) => void;
+        const response = new Promise<Response>(resolve => { finish = resolve; });
+        globalThis.fetch = async (url, options) => {
+            requests.push({ url: String(url), options });
+            return response;
+        };
+        settings.autoCheckBrowserUpdates = true;
+        const status = () => statusItems.find(item => item.tooltip?.includes('localhost:'));
+        const body = { url: task, title: 'A - Demo', samples: [sample('123', '456')], browserVersion: '99.0.0' };
+        const browserVersion = '1.8.0';
+        try {
+            assert.equal((await send('POST', '/', { body, origin: null, browserVersion })).status, 403);
+            assert.equal((await send('POST', '/', { body: {}, browserVersion })).status, 400);
+            assert.equal((await send('POST', '/claim', { body: {}, browserVersion })).body.type, 'none');
+            assert.equal(requests.length, 0);
+            assert.equal((await send('POST', '/', { body, browserVersion })).status, 200);
+            assert.equal(requests.length, 1);
+            assert.equal(requests[0].url, 'https://api.github.com/repos/NoobTheLoop/LoopToAC/releases/latest');
+            assert.equal(requests[0].options?.body, undefined);
+            assert.equal(requests[0].options?.credentials, 'omit');
+            assert.equal(requests[0].options?.redirect, 'error');
+            assert.match(status()!.tooltip!, /Browser companion 1\.8\.0/);
+            const manual = commands.get('looptoac.checkBrowserUpdates')!();
+            finish(Response.json({ tag_name: 'v0.8.0', assets: [{ state: 'uploaded', name: 'looptoac-web-1.9.0.zip' }] }));
+            await manual;
+            await waitFor(() => messages.some(m => m.includes('1.8.0 → 1.9.0')), 'the update notice arrives');
+            assert.equal(requests.length, 1);
+            assert.match(status()!.text, /cloud-download/);
+            assert.equal((await send('POST', '/', { body, browserVersion: '1.9.0' })).status, 200);
+            assert.match(status()!.text, /plug/);
+            assert.equal(requests.length, 1);
+        } finally {
+            finish(Response.json({}));
+            globalThis.fetch = original;
+        }
     });
 
     test('opening an import renders once and switching tabs still follows the active file', async () => {
@@ -153,7 +195,8 @@ suite('Extension activation and local server', function () {
 
         assert.deepEqual((await send('POST', '/claim', { body: { token, url: page.replace('abc350_a', 'abc350_b') } })).body,
             { type: 'none' }, 'another page gets nothing');
-        const claim = await send('POST', '/claim', { body: { token, url: page } });
+        const claim = await send('POST', '/claim', { body: { token, url: page }, browserVersion: '1.7.1' });
+        assert.ok(statusItems.some(item => item.tooltip?.includes('Browser companion 1.7.1')));
         assert.equal(claim.headers['cache-control'], 'no-store');
         assert.deepEqual(claim.body, { type: 'submit', language: 'cpp', code: 'int main() { return 0; }\n', url: task });
         assert.deepEqual((await send('POST', '/claim', { body: { token, url: page } })).body, { type: 'none' });

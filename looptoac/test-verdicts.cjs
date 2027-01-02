@@ -45,7 +45,8 @@ async function run() {
             URL,
             chrome: {
                 action: { onClicked: { addListener() {} } },
-                runtime: { id: 'local', onMessage: { addListener(handler) { onMessage = handler; } } }
+                runtime: { id: 'local', getManifest: () => require('../web/manifest.json'),
+                    onMessage: { addListener(handler) { onMessage = handler; } } }
             },
             AbortSignal,
             fetch: async (endpoint, options) => {
