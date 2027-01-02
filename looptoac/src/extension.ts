@@ -262,8 +262,8 @@ export function activate(
                 );
             }
         }),
-        vscode.commands.registerCommand('looptoac.clearBuildCache', () => {
-            clearBuildCache();
+        vscode.commands.registerCommand('looptoac.clearBuildCache', async () => {
+            await clearBuildCache();
             void vscode.window.showInformationMessage('Build cache cleared. The next run will recompile.');
         }),
         vscode.commands.registerCommand('looptoac.openSettings', () =>
@@ -516,5 +516,5 @@ export function activate(
 
 export async function deactivate() {
     testcaseSidebar.stopExecution();
-    await Promise.all([store?.flush(), historyStore?.flush(), clock?.flush()]);
+    await Promise.all([store?.flush(), historyStore?.flush(), clock?.flush(), clearBuildCache()]);
 }

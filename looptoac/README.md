@@ -47,7 +47,7 @@ Sign in and complete any account verification before submitting. **Submit** fill
 | --- | --- |
 | Run a single case | Click the play button on its card. Stop a local run with `Ctrl+Alt+.`. |
 | Check a mismatch | Open the case to compare output. Print diagnostics with `std::cerr` in C++ or `print(value, file=sys.stderr)` after `import sys` in Python. |
-| Reuse a C++ build | Run again without changing the source or build settings. **Cached** marks runs that reused the executable. |
+| Reuse a C++ build | **Cached** means LoopToAC reused a compiled program. Executables stay in a temporary folder outside your solutions folder until you run **LoopToAC: Clear Build Cache** or close the VS Code window. |
 | Test judge-only code | Turn on **Online Judge** for local C++ builds. It defines `ONLINE_JUDGE` and undefines `LOCAL` for the solution. The switch leaves submissions and stress-test helpers unchanged. |
 | Adjust the timeout | Click the time limit beside the problem title. Clear the override to use the imported or default limit. |
 | Find a counterexample | Expand **Stress test**, choose a generator and a brute-force reference, then start the test. Replay a failing seed or choose **Add as test case**. [Try the example programs](https://github.com/NoobTheLoop/LoopToAC/tree/main/examples/stress). |

@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
 import { CompilerSettings, compilerArgs } from './compiler';
 import { createHash, randomUUID } from 'node:crypto';
-import { createReadStream, promises as fs } from 'node:fs';
+import { createReadStream, mkdtempSync, promises as fs } from 'node:fs';
+import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { processOptions, terminateTree } from './processTree';
 
@@ -49,22 +50,29 @@ function compile(file: string, cpp: string, exe: string, flags: string[], settin
 
 const builds = new Map<string, { compiler: string; files: string[]; hash: string }>();
 const queues = new Map<string, Promise<void>>();
+let buildDirectory: string | undefined;
 let generation = 0;
 
-export function clearBuildCache() {
+export async function clearBuildCache() {
     generation++;
     builds.clear();
+    const directory = buildDirectory;
+    buildDirectory = undefined;
+    if (directory) {
+        // New runs get a fresh directory. Let existing runs release their binaries first.
+        await Promise.all(queues.values());
+        await fs.rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+            .catch(error => console.warn('LoopToAC could not remove its temporary build directory', error));
+    }
 }
 
-// The executable lives beside its source. Serialize builds and runs that use
-// the same target so one request cannot replace another's running binary.
+// Serialize builds and runs so a rebuild cannot replace a running binary.
 export async function withBuild<T>(cpp: string, execute: (exe: string, cached: boolean) => Promise<T>, signal?: AbortSignal, settings: CompilerSettings = {}) {
     const source = path.resolve(cpp);
-    const exe = source.replace(/\.cpp$/i, '.exe');
-    if (exe === source) {
+    if (!/\.cpp$/i.test(source)) {
         throw new Error('Expected a .cpp source file.');
     }
-    const key = process.platform === 'win32' ? exe.toLowerCase() : exe;
+    const key = process.platform === 'win32' ? source.toLowerCase() : source;
     const previous = queues.get(key);
     let release!: () => void;
     const ready = new Promise<void>(resolve => { release = resolve; });
@@ -72,6 +80,9 @@ export async function withBuild<T>(cpp: string, execute: (exe: string, cached: b
     try {
         await previous;
         signal?.throwIfAborted();
+        // One private folder per extension host, with distinct targets for same-named sources.
+        buildDirectory ??= mkdtempSync(path.join(tmpdir(), 'looptoac-'));
+        const exe = path.join(buildDirectory, createHash('sha256').update(key).digest('hex') + '.exe');
         const cached = await prepare(source, exe, settings, signal);
         signal?.throwIfAborted();
         return await execute(exe, cached);
